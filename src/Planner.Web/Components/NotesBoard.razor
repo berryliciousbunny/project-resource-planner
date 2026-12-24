@@ -11,11 +11,14 @@
     <label class="check"><input type="checkbox" @bind="draft.Pinned" /> Pin in planner</label>
     @if (Desktop.Available)
     {
-        <label class="check"><input type="checkbox" @bind="draft.DesktopVisible" /> Show on Windows desktop</label>
-        <label class="check"><input type="checkbox" @bind="draft.DesktopTopMost" /> Keep desktop note above other windows</label>
-        <small>Desktop notes remain available while the planner runs in the notification area.</small>
+        <label class="check"><input type="checkbox" @bind="draft.DesktopVisible" /> Stick to my computer screen</label>
+        <label class="check"><input type="checkbox" @bind="draft.DesktopTopMost" /> Keep it above other windows</label>
+        <small>The note stays on screen when the planner is minimized or closed to the tray (the icons beside the clock).</small>
     }
-    <div class="row"><button @onclick="Save">Save note</button><button class="secondary" @onclick="() => draft = new()">Clear</button></div>
+    <div class="row"><button @onclick="Save">Save note</button>
+        @if (Desktop.Available && !draft.Archived)
+        { <button class="secondary" @onclick="SaveAndStick">Save and stick to screen</button> }
+        <button class="secondary" @onclick="() => draft = new()">Clear</button></div>
 </section>
 <div class="row">
     <label class="check"><input type="checkbox" @bind="archived" /> Show archived</label>
@@ -25,12 +28,12 @@
 {
     <article class="sticky @ColorClass(n.Color)">
         <p class="multiline">@n.Text</p>
-        @if (n.DesktopVisible && !n.Archived) { <small>Shown on desktop</small> }
+        @if (n.DesktopVisible && !n.Archived) { <small>On your screen</small> }
         <div class="row">
             <button class="secondary" @onclick="() => Edit(n)">Edit</button>
             <button class="secondary" @onclick="() => TogglePin(n)">@(n.Pinned ? "Unpin" : "Pin")</button>
             @if (Desktop.Available && !n.Archived)
-            { <button class="secondary" @onclick="() => ToggleDesktop(n)">@(n.DesktopVisible ? "Hide desktop" : "Show on desktop")</button> }
+            { <button class="secondary" @onclick="() => ToggleDesktop(n)">@(n.DesktopVisible ? "Take off screen" : "Stick to screen")</button> }
             <button class="secondary" @onclick="() => Archive(n)">@(n.Archived ? "Restore" : "Archive")</button>
         </div>
     </article>
@@ -43,6 +46,13 @@
         Pinned = n.Pinned, Archived = n.Archived, DesktopVisible = n.DesktopVisible, DesktopTopMost = n.DesktopTopMost,
         DesktopX = n.DesktopX, DesktopY = n.DesktopY };
     void Save() => Run(() => { Store.Save(draft); draft = new(); Notice = "Note saved."; });
+    void SaveAndStick() => Run(() =>
+    {
+        draft.DesktopVisible = true;
+        Store.Save(draft);
+        draft = new();
+        Notice = "Note saved. It appears on your screen in a moment.";
+    });
     void TogglePin(StickyNote n) => Run(() => { n.Pinned = !n.Pinned; Store.Save(n); });
     void ToggleDesktop(StickyNote n) => Run(() => { n.DesktopVisible = !n.DesktopVisible; Store.Save(n); });
     void Archive(StickyNote n) => Run(() => { n.Archived = !n.Archived; if (n.Archived) n.DesktopVisible = false; Store.Save(n); });

@@ -2,15 +2,18 @@
 @inherits PlannerPage
 <PageTitle>Categories · Resource Planner</PageTitle>
 <h1>Categories</h1>
+<p class="subtle">Group your projects, such as School, Work or Personal.</p>
 <Feedback Error="@Error" Notice="@Notice" />
-<section class="card form">
-    <label>Category name<input @bind="draft.Name" /></label>
+<section class="card">
+    <label>@(draft.Id == 0 ? "New category" : "Rename category")<input @bind="draft.Name" /></label>
     <div class="row"><button @onclick="Save">Save category</button><button class="secondary" @onclick="() => draft = new()">Clear</button></div>
 </section>
-@foreach (var c in Store.List<Category>().OrderBy(c => c.Name))
-{
-    <div class="card row"><strong>@c.Name</strong><button class="secondary" @onclick="() => draft = c">Edit</button></div>
-}
+<div class="task-list">
+    @foreach (var c in Store.List<Category>().OrderBy(c => c.Name))
+    {
+        <div class="task-row"><Icon Name="categories" /><strong class="task-text">@c.Name</strong><button class="ghost small" @onclick="() => draft = c">Edit</button></div>
+    }
+</div>
 @code {
     Category draft = new();
     void Save() => Run(() => { Store.Save(draft); draft = new(); Notice = "Category saved."; });

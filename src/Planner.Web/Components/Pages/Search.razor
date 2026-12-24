@@ -5,21 +5,36 @@
 <p class="subtle">Results for “@Query”</p>
 @if (string.IsNullOrWhiteSpace(Query))
 {
-    <p class="empty">Enter a search term in the header.</p>
+    <p class="empty">Type something in the search box above.</p>
 }
 else
 {
-    <h2>Projects</h2>
-    @foreach (var p in Store.List<Project>().Where(p => Match(p.Name + " " + p.Tags + " " + p.Description)))
-    { <div class="card"><a href="@($"/projects/{p.Id}")">@p.Name</a> · @p.Status</div> }
-    <h2>Tasks</h2>
-    @foreach (var t in Store.List<WorkTask>().Where(t => Match(t.Title)))
-    { <div class="card"><a href="@($"/projects/{t.ProjectId}")">@t.Title</a> · @t.Status</div> }
-    <h2>Resources</h2>
-    @foreach (var r in Store.List<Resource>().Where(r => Match(r.Label)))
-    { <div class="card"><a href="@($"/projects/{r.ProjectId}")">@r.Label</a> · @r.Kind</div> }
+    var projects = Store.List<Project>();
+    string ProjectName(int id) => projects.FirstOrDefault(p => p.Id == id)?.Name ?? "Project";
+    var groups = new (string Title, string Icon, List<Hit> Hits)[]
+    {
+        ("Projects", "projects", projects.Where(p => Match(p.Name + " " + p.Tags + " " + p.Description))
+            .Select(p => new Hit(p.Name, p.Status, $"/projects/{p.Id}")).ToList()),
+        ("Tasks", "tasks", Store.List<WorkTask>().Where(t => Match(t.Title))
+            .Select(t => new Hit(t.Title, ProjectName(t.ProjectId) + " · " + t.Status, $"/projects/{t.ProjectId}/tasks")).ToList()),
+        ("Resources", "resources", Store.List<Resource>().Where(r => Match(r.Label))
+            .Select(r => new Hit(r.Label, ProjectName(r.ProjectId) + " · " + r.Kind, $"/projects/{r.ProjectId}/resources")).ToList())
+    };
+    if (groups.All(g => g.Hits.Count == 0)) { <p class="empty">Nothing matches “@Query”. Try a shorter word.</p> }
+    foreach (var group in groups.Where(g => g.Hits.Count > 0))
+    {
+        <h2>@group.Title <span class="count">@group.Hits.Count</span></h2>
+        <div class="task-list">
+            @foreach (var hit in group.Hits)
+            {
+                <a class="task-row" href="@hit.Link"><Icon Name="@group.Icon" />
+                    <span class="task-text"><strong>@hit.Title</strong><small>@hit.Detail</small></span></a>
+            }
+        </div>
+    }
 }
 @code {
+    record Hit(string Title, string Detail, string Link);
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
     bool Match(string text) => text.Contains(Query ?? "", StringComparison.OrdinalIgnoreCase);
 }

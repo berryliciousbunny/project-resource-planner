@@ -1,0 +1,29 @@
+<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@Path" /></svg>
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    string Path => Name switch
+    {
+        "home" => "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z",
+        "day" => "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5",
+        "projects" => "M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+        "tasks" => "M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8",
+        "resources" => "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 17",
+        "recaps" => "M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 12h6M9 16h6M9 8h3",
+        "categories" => "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM8 8h.01",
+        "integrations" => "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
+        "settings" => "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+        "search" => "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5",
+        "light" => "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v1M12 20v1M3 12h1M20 12h1",
+        "dark" => "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
+        "system" => "M4 5h16v11H4zM9 20h6M12 16v4",
+        "check" => "M5 12.5l4.5 4.5L19 7.5",
+        "plus" => "M12 5v14M5 12h14",
+        "back" => "M15 5l-7 7 7 7",
+        "next" => "M9 5l7 7-7 7",
+        "close" => "M6 6l12 12M18 6L6 18",
+        "bell" => "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4",
+        "pin" => "M9 3h6l-1 6 3 4H7l3-4zM12 13v8",
+        _ => ""
+    };
+}

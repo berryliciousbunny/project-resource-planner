@@ -18,6 +18,17 @@ public class PlannerPage : ComponentBase
         try { await action(); }
         catch (Exception ex) { Error = ex.Message; }
     }
+    public static string Friendly(DateOnly date)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return (date.DayNumber - today.DayNumber) switch
+        {
+            0 => "today",
+            1 => "tomorrow",
+            -1 => "yesterday",
+            _ => date.ToString(date.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy")
+        };
+    }
     protected static string Local(DateTime utc) => utc.ToLocalTime().ToString("g");
     protected static DateTime ToUtc(DateTime local)
     {

@@ -1,0 +1,22 @@
+<div class="modal-backdrop" @onkeydown="OnKeyDown">
+    <section class="schedule-dialog" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="panel">
+        <div class="heading">
+            <h2>@Title</h2>
+            <button type="button" class="ghost icon-button" aria-label="Close" title="Close" @onclick="OnClose"><Icon Name="close" /></button>
+        </div>
+        <Feedback Error="@Error" />
+        @ChildContent
+    </section>
+</div>
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    ElementReference panel;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await panel.FocusAsync();
+    }
+    async Task OnKeyDown(KeyboardEventArgs e) { if (e.Key == "Escape") await OnClose.InvokeAsync(); }
+}

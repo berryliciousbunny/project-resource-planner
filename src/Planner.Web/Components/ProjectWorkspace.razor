@@ -1,19 +1,31 @@
 @inherits PlannerPage
 @inject ResourceOpener Opener
 
-<Feedback Error="@Error" Notice="@Notice" />
+<Feedback Error="@(editor == null ? Error : null)" Notice="@Notice" />
 @if (project is null)
 {
     <h1>Project not found</h1><a href="/projects">Back to projects</a>
 }
 else
 {
-    <a href="/projects">← Projects</a>
-    <h1>@project.Name</h1>
-    <p>@project.Description</p>
-    <span class="badge">@project.Status</span> <span class="badge">@project.Priority</span>
-    <p>@(progressTasks.Count == 0 ? "No tasks" : $"{progressTasks.Count(t => t.Status == "Done")} of {progressTasks.Count} tasks completed")</p>
-    <div class="progress"><span style="width:@(progressTasks.Count == 0 ? 0 : progressTasks.Count(t => t.Status == "Done") * 100 / progressTasks.Count)%"></span></div>
+    <a class="back-link" href="/projects"><Icon Name="back" /> Projects</a>
+    <div class="heading">
+        <h1>@project.Name</h1>
+        @switch (Current)
+        {
+            case "Tasks": <button @onclick="NewTask"><Icon Name="plus" /> Add task</button> break;
+            case "Resources": <button @onclick="NewResource"><Icon Name="plus" /> Add resource</button> break;
+            default: <button @onclick="NewRecap"><Icon Name="plus" /> New recap</button> break;
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(project.Description)) { <p class="lead">@project.Description</p> }
+    <div class="project-facts">
+        <span class="badge">@project.Status</span>
+        <span class="badge priority-@project.Priority.ToLowerInvariant()">@project.Priority</span>
+        @if (project.DueDate is DateOnly projectDue) { <span>Due @Friendly(projectDue)</span> }
+        <span>@(progressTasks.Count == 0 ? "No tasks" : $"{progressTasks.Count(t => t.Status == "Done")} of {progressTasks.Count} tasks completed")</span>
+        <div class="progress"><span style="width:@(progressTasks.Count == 0 ? 0 : progressTasks.Count(t => t.Status == "Done") * 100 / progressTasks.Count)%"></span></div>
+    </div>
     <nav class="project-tabs" aria-label="Project sections">
         @foreach (var tab in new[] { "Tasks", "Resources", "Recaps" })
         {
@@ -22,77 +34,90 @@ else
     </nav>
     @if (Current == "Tasks")
     {
-        <h2>Incoming tasks</h2>
-        @if (!tasks.Any(t => t.Status != "Done")) { <p class="empty">No incoming tasks.</p> }
-        @foreach (var t in tasks.Where(t => t.Status != "Done").OrderBy(t => t.DueDate is null).ThenBy(t => t.DueDate))
+        var incoming = tasks.Where(t => t.Status != "Done").OrderBy(t => t.DueDate is null).ThenBy(t => t.DueDate).ToList();
+        var accomplished = tasks.Where(t => t.Status == "Done").OrderByDescending(t => t.CompletedDate).ToList();
+        <h2>Incoming tasks <span class="count">@incoming.Count</span></h2>
+        @if (incoming.Count == 0) { <p class="empty">No incoming tasks. Add one to plan the next step.</p> }
+        else
         {
-            <article class="card task-row">
-                <div><strong>@t.Title</strong> <span class="badge">@t.Status</span>
-                    <small>Deadline · @(t.DueDate?.ToString("d") ?? "No deadline")</small></div>
-                <div class="row"><button @onclick='() => SetStatus(t, "Done")'>Complete</button>
-                    <button class="secondary" @onclick="() => EditTask(t)">Edit</button></div>
-            </article>
+            <div class="task-list">
+                @foreach (var t in incoming) { <TaskRow @key="t.Id" Task="t" OnToggle="Toggle" OnEdit="EditTask" /> }
+            </div>
         }
-        <h2>Accomplished tasks</h2>
-        @if (!tasks.Any(t => t.Status == "Done")) { <p class="empty">No accomplished tasks yet.</p> }
-        @foreach (var t in tasks.Where(t => t.Status == "Done").OrderByDescending(t => t.CompletedDate))
+        <h2>Accomplished tasks <span class="count">@accomplished.Count</span></h2>
+        @if (accomplished.Count == 0) { <p class="empty">No accomplished tasks yet.</p> }
+        else
         {
-            <article class="card task-row">
-                <div><strong>@t.Title</strong><small>Completed · @(t.CompletedDate?.ToString("d") ?? "Date not recorded")</small>
-                    @if (t.DueDate.HasValue) { <small>Deadline · @t.DueDate.Value.ToString("d")</small> }</div>
-                <div class="row"><button class="secondary" @onclick='() => SetStatus(t, "To do")'>Reopen</button>
-                    <button class="secondary" @onclick="() => EditTask(t)">Edit</button></div>
-            </article>
+            <div class="task-list">
+                @foreach (var t in accomplished) { <TaskRow @key="t.Id" Task="t" OnToggle="Toggle" OnEdit="EditTask" /> }
+            </div>
         }
-        <section class="card form">
-            <h3>@(task.Id == 0 ? "Add project task" : "Edit project task")</h3>
-            <label>Title<input @bind="task.Title" /></label>
-            <label>Status<select @bind="task.Status"><option>To do</option><option>In progress</option><option>Done</option></select></label>
-            <label>Deadline<input type="date" @bind="task.DueDate" /></label>
-            <label>Completion date <small>Used when status is Done</small><input type="date" @bind="task.CompletedDate" /></label>
-            <label class="check"><input type="checkbox" @bind="task.IsMilestone" /> Milestone</label>
-            <div class="row"><button @onclick="SaveTask">Save task</button><button class="secondary" @onclick="ResetTask">Clear</button>
-                @if (task.Id != 0) { <button class="secondary" @onclick="() => confirmRemove = true">Remove</button> }</div>
-            @if (confirmRemove) { <p class="alert">Remove this task? Linked timetable blocks will be kept. <button @onclick="RemoveTask">Confirm</button> <button class="secondary" @onclick="() => confirmRemove = false">Cancel</button></p> }
-        </section>
     }
     else if (Current == "Resources")
     {
-        <h2>Project resources</h2>
-        @foreach (var r in resources.OrderByDescending(r => r.Pinned))
+        @if (resources.Count == 0) { <p class="empty">No resources linked. Add a folder, file or web link to open it from here.</p> }
+        else
         {
-            <article class="card task-row"><div><strong>@r.Label</strong><small>@r.Kind · @r.Location</small></div>
-                <div class="row"><button class="secondary" @onclick="() => Open(r)">Open</button>
-                    <button class="secondary" @onclick="() => Pin(r)">@(r.Pinned ? "Unpin" : "Pin")</button>
-                    <button class="secondary" @onclick="() => EditResource(r)">Edit</button></div></article>
+            <div class="task-list">
+                @foreach (var r in resources.OrderByDescending(r => r.Pinned))
+                {
+                    <article class="task-row"><Icon Name="@(r.Pinned ? "pin" : "resources")" />
+                        <div class="task-text"><strong>@r.Label</strong><small>@r.Kind · @r.Location</small></div>
+                        <div class="row"><button class="secondary small" @onclick="() => Open(r)">Open</button>
+                            <button class="ghost small" @onclick="() => Pin(r)">@(r.Pinned ? "Unpin" : "Pin")</button>
+                            <button class="ghost small" @onclick="() => EditResource(r)">Edit</button></div></article>
+                }
+            </div>
         }
-        @if (resources.Count == 0) { <p class="empty">No resources linked.</p> }
-        <section class="card form">
-            <h3>@(resource.Id == 0 ? "Add resource" : "Edit resource")</h3>
-            <label>Label<input @bind="resource.Label" /></label>
-            <label>Type<select @bind="resource.Kind">@foreach (var k in kinds) { <option>@k</option> }</select></label>
-            <label>Path or URL<input @bind="resource.Location" /></label>
-            <div class="row"><button @onclick="SaveResource">Save resource</button><button class="secondary" @onclick="ResetResource">Clear</button>
-                @if (resource.Id != 0) { <button class="secondary" @onclick="RemoveResource">Remove link</button> }</div>
-        </section>
     }
     else
     {
-        <h2>Project recaps</h2>
-        @if (recaps.Count == 0) { <p class="empty">No recaps yet.</p> }
-        @foreach (var r in recaps.OrderByDescending(r => r.CreatedAt))
-        {
-            <article class="card"><small>@Local(r.CreatedAt)</small>
-                <p><strong>Accomplishments</strong></p><p class="multiline">@r.Accomplishments</p><p><strong>Blockers</strong> @r.Blockers</p>
-                <p><strong>Decisions</strong> @r.Decisions</p><p><strong>Next actions</strong></p><p class="multiline">@r.NextActions</p></article>
-        }
-        <section class="card form"><h3>New recap</h3>
-            <label>Accomplishments<textarea @bind="recap.Accomplishments"></textarea></label>
-            <label>Blockers<textarea @bind="recap.Blockers"></textarea></label>
-            <label>Decisions<textarea @bind="recap.Decisions"></textarea></label>
-            <label>Next actions<textarea @bind="recap.NextActions"></textarea></label>
-            <button @onclick="SaveRecap">Save recap</button>
-        </section>
+        @if (recaps.Count == 0) { <p class="empty">No recaps yet. Write one to remember where you stopped.</p> }
+        @foreach (var r in recaps.OrderByDescending(r => r.CreatedAt)) { <RecapCard @key="r.Id" Recap="r" /> }
+    }
+    @if (editor == "task")
+    {
+        <Dialog Title="@(task.Id == 0 ? "Add task" : "Edit task")" Error="@Error" OnClose="CloseEditor">
+            <div class="form">
+                <label>Title<input @bind="task.Title" /></label>
+                <div class="dialog-fields">
+                    <label>Status<select @bind="task.Status"><option>To do</option><option>In progress</option><option>Done</option></select></label>
+                    <label>Deadline<input type="date" @bind="task.DueDate" /></label>
+                </div>
+                @if (task.Status == "Done")
+                {
+                    <label>Completion date<input type="date" @bind="task.CompletedDate" /></label>
+                }
+                <label class="check"><input type="checkbox" @bind="task.IsMilestone" /> Milestone</label>
+                <div class="row"><button @onclick="SaveTask">Save task</button><button class="secondary" @onclick="CloseEditor">Cancel</button>
+                    @if (task.Id != 0) { <button class="ghost danger" @onclick="() => confirmRemove = true">Remove</button> }</div>
+                @if (confirmRemove) { <div class="alert"><p>Remove this task? Linked timetable blocks will be kept.</p><div class="row"><button class="danger" @onclick="RemoveTask">Remove task</button> <button class="secondary" @onclick="() => confirmRemove = false">Keep</button></div></div> }
+            </div>
+        </Dialog>
+    }
+    else if (editor == "resource")
+    {
+        <Dialog Title="@(resource.Id == 0 ? "Add resource" : "Edit resource")" Error="@Error" OnClose="CloseEditor">
+            <div class="form">
+                <label>Label<input @bind="resource.Label" /></label>
+                <label>Type<select @bind="resource.Kind">@foreach (var k in kinds) { <option>@k</option> }</select></label>
+                <label>Path or URL<input @bind="resource.Location" /></label>
+                <div class="row"><button @onclick="SaveResource">Save resource</button><button class="secondary" @onclick="CloseEditor">Cancel</button>
+                    @if (resource.Id != 0) { <button class="ghost danger" @onclick="RemoveResource">Remove link</button> }</div>
+            </div>
+        </Dialog>
+    }
+    else if (editor == "recap")
+    {
+        <Dialog Title="New recap" Error="@Error" OnClose="CloseEditor">
+            <div class="form">
+                <label>Accomplishments<textarea @bind="recap.Accomplishments"></textarea></label>
+                <label>Blockers<textarea @bind="recap.Blockers"></textarea></label>
+                <label>Decisions<textarea @bind="recap.Decisions"></textarea></label>
+                <label>Next actions<textarea @bind="recap.NextActions"></textarea></label>
+                <div class="row"><button @onclick="SaveRecap">Save recap</button><button class="secondary" @onclick="CloseEditor">Cancel</button></div>
+            </div>
+        </Dialog>
     }
 }
 @code {
@@ -109,8 +134,9 @@ else
     Resource resource = new();
     Recap recap = new();
     bool confirmRemove;
+    string? editor;
     static string[] kinds = ["Web link", "Local file", "Local folder", "Repository", "Notion", "Gmail", "Drive", "GitHub"];
-    protected override void OnParametersSet() { ResetTask(); ResetResource(); recap = new(); Load(); }
+    protected override void OnParametersSet() { ResetTask(); ResetResource(); recap = new(); editor = null; Load(); }
     void Load()
     {
         project = Store.List<Project>().FirstOrDefault(p => p.Id == Id);
@@ -120,15 +146,21 @@ else
     }
     void ResetTask() { task = new() { ProjectId = Id }; confirmRemove = false; }
     void ResetResource() => resource = new() { ProjectId = Id };
-    void EditTask(WorkTask t) { task = new() { Id = t.Id, ProjectId = Id, Title = t.Title, Status = t.Status, DueDate = t.DueDate, CompletedDate = t.CompletedDate, IsMilestone = t.IsMilestone }; confirmRemove = false; }
-    void EditResource(Resource r) => resource = r;
-    void SaveTask() => Run(() => { Store.Save(task, "Task saved: " + task.Title); ResetTask(); Load(); Notice = "Task saved."; });
-    void SetStatus(WorkTask t, string status) => Run(() => { t.Status = status; Store.Save(t, "Task updated: " + t.Title); Load(); });
-    void RemoveTask() => Run(() => { Store.Delete<WorkTask>(task.Id); ResetTask(); Load(); Notice = "Task removed."; });
-    void SaveResource() => Run(() => { Store.Save(resource, "Resource saved: " + resource.Label); ResetResource(); Load(); Notice = "Resource saved."; });
+    void OpenEditor(string name) { Error = Notice = null; editor = name; }
+    // An unfinished recap is kept, so closing the dialog does not lose writing.
+    void CloseEditor() { editor = null; Error = null; confirmRemove = false; Load(); }
+    void NewTask() { ResetTask(); OpenEditor("task"); }
+    void NewResource() { ResetResource(); OpenEditor("resource"); }
+    void NewRecap() => OpenEditor("recap");
+    void EditTask(WorkTask t) { OpenEditor("task"); task = new() { Id = t.Id, ProjectId = Id, Title = t.Title, Status = t.Status, DueDate = t.DueDate, CompletedDate = t.CompletedDate, IsMilestone = t.IsMilestone }; confirmRemove = false; }
+    void EditResource(Resource r) { resource = r; OpenEditor("resource"); }
+    void SaveTask() => Run(() => { Store.Save(task, "Task saved: " + task.Title); ResetTask(); CloseEditor(); Notice = "Task saved."; });
+    void Toggle(WorkTask t) => Run(() => { t.Status = t.Status == "Done" ? "To do" : "Done"; Store.Save(t, "Task updated: " + t.Title); Load(); });
+    void RemoveTask() => Run(() => { Store.Delete<WorkTask>(task.Id); ResetTask(); CloseEditor(); Notice = "Task removed."; });
+    void SaveResource() => Run(() => { Store.Save(resource, "Resource saved: " + resource.Label); ResetResource(); CloseEditor(); Notice = "Resource saved."; });
     void Pin(Resource r) => Run(() => { r.Pinned = !r.Pinned; Store.Save(r); Load(); });
-    void RemoveResource() => Run(() => { Store.Delete<Resource>(resource.Id); ResetResource(); Load(); Notice = "Resource link removed."; });
+    void RemoveResource() => Run(() => { Store.Delete<Resource>(resource.Id); ResetResource(); CloseEditor(); Notice = "Resource link removed."; });
     void Open(Resource r) => Run(() => Opener.Open(r.Location, r.Kind));
-    void SaveRecap() => Run(() => { recap.ProjectId = Id; Store.Save(recap, "Recap saved"); recap = new(); Load(); Notice = "Recap saved."; });
+    void SaveRecap() => Run(() => { recap.ProjectId = Id; Store.Save(recap, "Recap saved"); recap = new(); CloseEditor(); Notice = "Recap saved."; });
 }
 

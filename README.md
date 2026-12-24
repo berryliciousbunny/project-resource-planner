@@ -72,13 +72,13 @@ The desktop publish script produces the Windows application. The browser host re
 
 ## Current scope
 
-The application is designed for one local user. Provider refresh is manual and reads selected metadata. It does not synchronize full documents or mail. Git publishing uses an existing local Git repository and its configured upstream branch. Calendar recurrence, floating desktop notes and closed-app alerts remain future work.
+The application is designed for one local user. Provider refresh is manual and reads selected metadata. It does not synchronize full documents or mail. Git publishing uses an existing local Git repository and its configured upstream branch. Calendar recurrence and closed-app alerts remain future work.
 # Project sections and Windows desktop notes
 
 Open a project and use its Tasks, Resources, and Recaps tabs. Tasks are grouped into incoming and accomplished lists. Set a deadline when creating a task, or record a completion date when marking it Done. Newly completed tasks default to today's date.
 
 In Daily workspace, double-click a timetable cell. Choose a project to-do to link the block, or leave it unlinked and enter a custom title.
 
-For a floating Windows note, open Daily workspace, then select Show on desktop on a sticky note. The note can stay above other windows using Always on top. Changes to its text save automatically. Closing the note removes it from the desktop while keeping it in the planner.
+For a floating Windows note, open Daily workspace, then select Save and stick to screen on a new note, or Stick to screen on an existing one. You can also right-click the tray icon and select New sticky note. The note can stay above other windows using Always on top. Changes to its text save automatically. Closing the note removes it from the desktop while keeping it in the planner.
 
 When desktop notes are visible, closing the planner window keeps it running in the notification area. Use the tray icon to reopen the planner or select Exit planner to stop it. Desktop notes reappear when the planner starts again.

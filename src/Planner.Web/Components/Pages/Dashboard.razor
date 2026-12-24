@@ -1,38 +1,130 @@
 @page "/"
 @inherits PlannerPage
+@implements IDisposable
 
 <PageTitle>Dashboard · Resource Planner</PageTitle>
-<h1>Dashboard</h1>
-<p class="subtle">Your priorities and recent work at a glance.</p>
-<div class="stats">
-    <article><strong>@Active.Count</strong><span>Active projects</span></article>
-    <article><strong>@(Store.List<WorkTask>().Count(t => t.Status != "Done" && t.DueDate == DateOnly.FromDateTime(DateTime.Today)))</strong><span>Tasks due today</span></article>
-    <article><strong>@(Store.List<StickyNote>().Count(n => n.Pinned && !n.Archived))</strong><span>Pinned notes</span></article>
+<div class="welcome">
+    <div>
+        <h1>@Greeting</h1>
+        <p class="subtle">@DateTime.Today.ToString("dddd, MMMM d")</p>
+    </div>
+    <div class="row">
+        <a class="button secondary" href="/daily">Plan my day</a>
+        <a class="button" href="/projects?new=true"><Icon Name="plus" /> New project</a>
+    </div>
 </div>
-<div class="heading"><h2>Priority projects</h2><a class="button" href="/projects">Manage projects</a></div>
-@if (Active.Count == 0)
+<Feedback Error="@Error" Notice="@Notice" />
+@if (verse != null)
 {
-    <p class="empty">No active projects yet. <a href="/projects">Create a project</a>.</p>
+    <section class="verse-card" aria-label="Today's verse">
+        <blockquote>@verse.Text</blockquote>
+        <p>@verse.Reference · @verse.Translation</p>
+    </section>
 }
-@foreach (var p in Active)
+<div class="stats">
+    <a href="/tasks" class="@(overdue > 0 ? "late" : "")"><strong>@overdue</strong><span>Overdue tasks</span></a>
+    <a href="/tasks"><strong>@open.Count(t => t.DueDate == today)</strong><span>Tasks due today</span></a>
+    <a href="/projects"><strong>@active.Count</strong><span>Active projects</span></a>
+    <a href="/daily"><strong>@pinnedNotes</strong><span>Pinned notes</span></a>
+</div>
+<div class="dashboard-columns">
+    <section>
+        <div class="heading"><h2>Up next</h2><a href="/tasks">All tasks</a></div>
+        @if (upNext.Count == 0)
+        {
+            <p class="empty">Nothing is due in the next 7 days.</p>
+        }
+        else
+        {
+            <div class="task-list">
+                @foreach (var t in upNext)
+                { <TaskRow @key="t.Id" Task="t" ProjectName="@Name(t.ProjectId)" OnToggle="Complete" /> }
+            </div>
+        }
+    </section>
+    <section>
+        <div class="heading"><h2>Today's schedule</h2><a href="/daily">Open timetable</a></div>
+        @if (agenda.Count == 0)
+        {
+            <p class="empty">Nothing planned yet. <a href="/daily">Add a time block</a></p>
+        }
+        else
+        {
+            <ul class="agenda">
+                @foreach (var item in agenda)
+                {
+                    <li class="@(item.End < DateTime.Now ? "past" : "")"><time>@item.Start.ToString("HH:mm")</time>
+                        <span><strong>@item.Title</strong><small>until @item.End.ToString("HH:mm")</small></span></li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+<div class="heading"><h2>Priority projects</h2><a href="/projects">All projects</a></div>
+@if (active.Count == 0)
 {
-    var tasks = Store.List<WorkTask>().Where(t => t.ProjectId == p.Id && !t.IsMilestone).ToList();
-    var percent = tasks.Count == 0 ? 0 : tasks.Count(t => t.Status == "Done") * 100 / tasks.Count;
-    <article class="card">
-        <div class="heading"><a href="@($"/projects/{p.Id}")"><h3>@p.Name</h3></a><span class="badge">@p.Priority</span></div>
-        <div class="progress"><span style="width:@(percent)%"></span></div>
-        <small>@(tasks.Count == 0 ? "No tasks" : $"{percent}% complete") · @p.Status</small>
-    </article>
+    <p class="empty">No active projects yet. <a href="/projects?new=true">Create a project</a></p>
 }
-<h2>Recent recaps</h2>
-@foreach (var r in Store.List<Recap>().OrderByDescending(r => r.CreatedAt).Take(5))
+<div class="card-grid">
+    @foreach (var p in active) { <ProjectCard @key="p.Id" Project="p" Tasks="tasks" /> }
+</div>
+@if (recaps.Count > 0)
 {
-    <article class="card"><a href="@($"/projects/{r.ProjectId}")">@Name(r.ProjectId)</a>
-        <small>@Local(r.CreatedAt)</small><p>Next action · @r.NextActions</p></article>
+    <div class="heading"><h2>Recent recaps</h2><a href="/recaps">All recaps</a></div>
+    <div class="task-list">
+        @foreach (var r in recaps)
+        {
+            <article class="recap-line"><a href="@($"/projects/{r.ProjectId}/recaps")">@Name(r.ProjectId)</a>
+                <span>@(string.IsNullOrWhiteSpace(r.NextActions) ? "No next action recorded" : "Next: " + r.NextActions)</span>
+                <small>@Friendly(DateOnly.FromDateTime(r.CreatedAt.ToLocalTime()))</small></article>
+        }
+    </div>
 }
 @code {
-    List<Project> Active => Store.List<Project>().Where(p => p.Status == "Active")
-        .OrderBy(p => Array.IndexOf(new[] { "Critical", "High", "Medium", "Low" }, p.Priority))
-        .ThenByDescending(p => p.UpdatedAt).ThenBy(p => p.Id).ToList();
-    string Name(int id) => Store.List<Project>().FirstOrDefault(p => p.Id == id)?.Name ?? "Project";
+    record AgendaItem(string Title, DateTime Start, DateTime End);
+    static DateOnly today => DateOnly.FromDateTime(DateTime.Today);
+    static string Greeting => DateTime.Now.Hour is >= 18 ? "Good evening" : DateTime.Now.Hour is >= 12 ? "Good afternoon" : "Good morning";
+    List<Project> projects = [], active = [];
+    List<WorkTask> tasks = [], open = [], upNext = [];
+    List<Recap> recaps = [];
+    List<AgendaItem> agenda = [];
+    Verse? verse;
+    int overdue, pinnedNotes;
+
+    DateOnly shownDate;
+    Timer? dayTimer;
+
+    protected override void OnInitialized()
+    {
+        Load();
+        // The app can stay open past midnight, so refresh when the date changes.
+        dayTimer = new Timer(_ => _ = InvokeAsync(() =>
+        {
+            if (shownDate == today) return;
+            Load();
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+    public void Dispose() => dayTimer?.Dispose();
+    void Load()
+    {
+        shownDate = today;
+        var verseId = Store.Today().VerseId;
+        verse = Store.List<Verse>().FirstOrDefault(v => v.Id == verseId);
+        projects = Store.List<Project>();
+        active = projects.Where(p => p.Status == "Active")
+            .OrderBy(p => Array.IndexOf(new[] { "Critical", "High", "Medium", "Low" }, p.Priority))
+            .ThenByDescending(p => p.UpdatedAt).ThenBy(p => p.Id).ToList();
+        tasks = Store.List<WorkTask>();
+        open = tasks.Where(t => t.Status != "Done").ToList();
+        overdue = open.Count(t => t.DueDate < today);
+        upNext = open.Where(t => t.DueDate <= today.AddDays(7)).OrderBy(t => t.DueDate).Take(6).ToList();
+        pinnedNotes = Store.List<StickyNote>().Count(n => n.Pinned && !n.Archived);
+        recaps = Store.List<Recap>().OrderByDescending(r => r.CreatedAt).Take(3).ToList();
+        agenda = Store.List<TimeBlock>().Select(b => new AgendaItem(b.Title, b.StartUtc.ToLocalTime(), b.EndUtc.ToLocalTime()))
+            .Concat(Store.List<CalendarEvent>().Select(e => new AgendaItem(e.Title, e.StartUtc.ToLocalTime(), e.EndUtc.ToLocalTime())))
+            .Where(i => i.Start.Date == DateTime.Today).OrderBy(i => i.Start).ToList();
+    }
+    void Complete(WorkTask t) => Run(() => { t.Status = "Done"; Store.Save(t, "Task updated: " + t.Title); Load(); Notice = $"“{t.Title}” is done."; });
+    string Name(int id) => projects.FirstOrDefault(p => p.Id == id)?.Name ?? "Project";
 }

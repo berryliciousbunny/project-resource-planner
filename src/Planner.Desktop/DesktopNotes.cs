@@ -16,6 +16,18 @@ internal sealed class DesktopNotes : IDisposable
 
     public void Start() { Refresh(); timer.Start(); }
 
+    public void AddNew()
+    {
+        try
+        {
+            var note = new StickyNote { Text = "New note", DesktopVisible = true };
+            store.Save(note);
+            Refresh();
+            if (forms.TryGetValue(note.Id, out var form)) form.StartEditing();
+        }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError("Desktop notes: " + ex.Message); }
+    }
+
     void Refresh()
     {
         try
@@ -103,12 +115,13 @@ internal sealed class DesktopNoteForm : Form
             TopMost = top.Checked;
         };
         ResizeEnd += (_, _) => SavePosition();
-        FormClosing += (_, _) =>
+        FormClosing += (_, e) =>
         {
             saveTimer.Stop();
             SaveText();
             SavePosition();
-            if (!shuttingDown) Update(n => n.DesktopVisible = false);
+            // Windows shutting down or signing out must not count as the user removing the note.
+            if (!shuttingDown && e.CloseReason == CloseReason.UserClosing) Update(n => n.DesktopVisible = false);
         };
     }
 
@@ -161,6 +174,13 @@ internal sealed class DesktopNoteForm : Form
     }
 
     void SavePosition() => Update(n => { n.DesktopX = Left; n.DesktopY = Top; });
+
+    public void StartEditing()
+    {
+        Activate();
+        text.Focus();
+        text.SelectAll();
+    }
 
     public void CloseForShutdown()
     {

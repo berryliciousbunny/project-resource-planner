@@ -5,40 +5,43 @@
 
 <div class="shell" data-theme="@theme">
     <aside class="sidebar">
-        <a class="brand" href="/">Resource Planner</a>
-        <div class="subtle">Personal workspace</div>
+        <a class="brand" href="/" title="Dashboard"><span class="brand-mark" aria-hidden="true">RP</span><span class="label">Resource Planner</span></a>
         <nav>
-            <NavLink href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
-            <NavLink href="/projects">Projects</NavLink>
-            <NavLink href="/tasks">Tasks</NavLink>
-            <NavLink href="/resources">Resources</NavLink>
-            <NavLink href="/recaps">Recaps</NavLink>
-            <NavLink href="/daily">Daily workspace</NavLink>
-            <NavLink href="/categories">Categories</NavLink>
-            <NavLink href="/integrations">Integrations</NavLink>
-            <NavLink href="/settings">Settings</NavLink>
+            @foreach (var group in navigation)
+            {
+                <span class="nav-group">@group.Title</span>
+                @foreach (var link in group.Links)
+                {
+                    <NavLink href="@link.Href" title="@link.Label" Match="@(link.Href == "/" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                        <Icon Name="@link.Icon" /><span class="label">@link.Label</span>
+                    </NavLink>
+                }
+            }
         </nav>
-        <label>Appearance
-            <select value="@theme" @onchange="ChangeTheme">
-                <option>System</option><option>Light</option><option>Dark</option>
-            </select>
-        </label>
+        <div class="theme-switch" role="group" aria-label="Appearance">
+            @foreach (var option in new[] { "System", "Light", "Dark" })
+            {
+                <button title="@($"{option} appearance")" aria-label="@($"{option} appearance")" aria-pressed="@(theme == option ? "true" : "false")"
+                    @onclick="() => ChangeTheme(option)"><Icon Name="@option.ToLowerInvariant()" /></button>
+            }
+        </div>
     </aside>
     <main>
         <form class="global-search" @onsubmit="Search" @onsubmit:preventDefault>
+            <Icon Name="search" />
             <input aria-label="Search workspace" placeholder="Search projects, tasks and resources" @bind="query" />
-            <button type="submit">Search</button>
+            <button type="submit" class="secondary">Search</button>
         </form>
         @if (due.Count > 0)
         {
-            <section class="alert" aria-label="Due reminders">
-                <strong>Reminders due</strong>
+            <section class="reminders" aria-label="Due reminders">
+                <strong><Icon Name="bell" /> Reminders</strong>
                 @foreach (var r in due)
                 {
                     <div class="row">
                         <span>@(events.FirstOrDefault(e => e.Id == r.EventId)?.Title ?? "Event")</span>
-                        <button @onclick="() => Snooze(r)">Snooze 10 min</button>
-                        <button @onclick="() => Dismiss(r)">Dismiss</button>
+                        <button class="secondary small" @onclick="() => Snooze(r)">Snooze 10 min</button>
+                        <button class="secondary small" @onclick="() => Dismiss(r)">Dismiss</button>
                     </div>
                 }
             </section>
@@ -47,6 +50,14 @@
     </main>
 </div>
 @code {
+    record Link(string Href, string Label, string Icon);
+    static readonly (string Title, Link[] Links)[] navigation = [
+        ("Today", [new("/", "Dashboard", "home"), new("/daily", "Daily workspace", "day")]),
+        ("Work", [new("/projects", "Projects", "projects"), new("/tasks", "Tasks", "tasks"),
+            new("/resources", "Resources", "resources"), new("/recaps", "Recaps", "recaps")]),
+        ("Set up", [new("/categories", "Categories", "categories"), new("/integrations", "Integrations", "integrations"),
+            new("/settings", "Settings", "settings")])
+    ];
     string theme = "System";
     string query = "";
     List<Reminder> due = [];
@@ -63,9 +74,9 @@
         events = Store.List<CalendarEvent>();
     }
     void OnReminder() => _ = InvokeAsync(() => { Refresh(); StateHasChanged(); });
-    void ChangeTheme(ChangeEventArgs e)
+    void ChangeTheme(string value)
     {
-        theme = e.Value?.ToString() ?? "System";
+        theme = value;
         Store.SetTheme(theme);
     }
     void Search() => Nav.NavigateTo("/search?q=" + Uri.EscapeDataString(query.Trim()));

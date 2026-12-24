@@ -1,0 +1,33 @@
+<article class="card project-card">
+    <div class="heading">
+        <h3><a href="@($"/projects/{Project.Id}")">@Project.Name</a></h3>
+        <span class="badge priority-@Project.Priority.ToLowerInvariant()">@Project.Priority</span>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Project.Description)) { <p class="clamp">@Project.Description</p> }
+    @if (tags.Length > 0) { <p class="tags">@foreach (var tag in tags) { <span class="badge">@tag</span> }</p> }
+    <div class="project-card-foot">
+        @if (next != null)
+        {
+            <p class="next-step"><span>Next</span> @next.Title</p>
+        }
+        <div class="progress"><span style="width:@(percent)%"></span></div>
+        <small>@(counted.Count == 0 ? "No tasks yet" : $"{done} of {counted.Count} tasks done")@(Project.DueDate is DateOnly due ? " · Due " + PlannerPage.Friendly(due) : "")</small>
+        @if (OnEdit.HasDelegate)
+        {
+            <div class="row"><span class="badge">@Project.Status</span>
+                <button class="ghost small" aria-label="@($"Edit {Project.Name}")" @onclick="() => OnEdit.InvokeAsync(Project)">Edit</button></div>
+        }
+    </div>
+</article>
+@code {
+    [Parameter, EditorRequired] public Project Project { get; set; } = new();
+    [Parameter, EditorRequired] public List<WorkTask> Tasks { get; set; } = [];
+    [Parameter] public EventCallback<Project> OnEdit { get; set; }
+    string[] tags => Project.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    // Milestones are tracked separately, matching the project page.
+    List<WorkTask> counted => Tasks.Where(t => t.ProjectId == Project.Id && !t.IsMilestone).ToList();
+    int done => counted.Count(t => t.Status == "Done");
+    int percent => counted.Count == 0 ? 0 : done * 100 / counted.Count;
+    WorkTask? next => Tasks.Where(t => t.ProjectId == Project.Id && t.Status != "Done")
+        .OrderBy(t => t.DueDate is null).ThenBy(t => t.DueDate).FirstOrDefault();
+}

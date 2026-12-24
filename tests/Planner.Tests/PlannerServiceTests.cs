@@ -71,6 +71,28 @@ public class PlannerServiceTests : IDisposable
         Assert.Equal(verse.Id, first.VerseId);
     }
     [Fact]
+    public void DailyVerseIsRandomWithoutRecentRepeats()
+    {
+        for (var i = 1; i <= 20; i++)
+            store.Save(new Verse { Text = "Verse " + i, Reference = "Reference " + i, Translation = "Example", Archived = i == 20 });
+        var archived = store.List<Verse>().Single(v => v.Archived).Id;
+        var start = new DateOnly(2027, 1, 1);
+        var shown = Enumerable.Range(0, 60).Select(day => store.SelectionFor(start.AddDays(day)).VerseId!.Value).ToList();
+        Assert.Equal(shown, Enumerable.Range(0, 60).Select(day => store.SelectionFor(start.AddDays(day)).VerseId!.Value));
+        Assert.DoesNotContain(archived, shown);
+        for (var day = 0; day < shown.Count; day++)
+            Assert.DoesNotContain(shown[day], shown.Skip(day + 1).Take(9));
+        Assert.Contains(Enumerable.Range(1, 59), day => shown[day] != shown[day - 1] % 19 + 1);
+    }
+    [Fact]
+    public void DailyVerseIsPickedOnceLibraryHasVerses()
+    {
+        Assert.Null(store.Today().VerseId);
+        var verse = new Verse { Text = "Example verse", Reference = "Reference", Translation = "Example" };
+        store.Save(verse);
+        Assert.Equal(verse.Id, store.Today().VerseId);
+    }
+    [Fact]
     public void ReminderCanBeUpdatedAndDismissed()
     {
         var now = DateTime.UtcNow;

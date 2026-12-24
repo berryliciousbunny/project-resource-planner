@@ -1,0 +1,25 @@
+<article class="task-row @(IsDone ? "done" : "")">
+    <button class="tick" aria-label="@((IsDone ? "Reopen " : "Complete ") + Task.Title)" title="@(IsDone ? "Reopen" : "Mark as done")"
+        @onclick="() => OnToggle.InvokeAsync(Task)"><Icon Name="check" /></button>
+    <div class="task-text">
+        <strong>@Task.Title</strong>
+        <small>
+            @if (ProjectName != null) { <a href="@($"/projects/{Task.ProjectId}/tasks")">@ProjectName</a> }
+            @if (Task.IsMilestone) { <span class="badge">Milestone</span> }
+            @if (Task.Status == "In progress") { <span class="badge">In progress</span> }
+        </small>
+    </div>
+    <span class="when @(Late ? "late" : "")">@When</span>
+    @if (OnEdit.HasDelegate) { <button class="ghost small" aria-label="@($"Edit {Task.Title}")" @onclick="() => OnEdit.InvokeAsync(Task)">Edit</button> }
+</article>
+@code {
+    [Parameter, EditorRequired] public WorkTask Task { get; set; } = new();
+    [Parameter] public string? ProjectName { get; set; }
+    [Parameter] public EventCallback<WorkTask> OnToggle { get; set; }
+    [Parameter] public EventCallback<WorkTask> OnEdit { get; set; }
+    bool IsDone => Task.Status == "Done";
+    bool Late => !IsDone && Task.DueDate < DateOnly.FromDateTime(DateTime.Today);
+    string When => IsDone
+        ? "Completed " + (Task.CompletedDate is DateOnly completed ? PlannerPage.Friendly(completed) : "(date not recorded)")
+        : Task.DueDate is DateOnly due ? (Late ? "Overdue, " : "Due ") + PlannerPage.Friendly(due) : "No deadline";
+}

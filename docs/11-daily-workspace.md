@@ -12,7 +12,7 @@ Provide a daily planning area for quick notes, calendar commitments, time blocks
 
 Users can create a note from the daily workspace or a project page. Each note has text, an optional project, a color and a pinned state. Save changes explicitly or show a clear saved indicator if autosave is implemented. Archive notes to remove them from the active board. Provide an archive view for restoring notes.
 
-The initial notes live inside the application. Floating Windows notes are a possible later enhancement. Color is decorative and never the only way to identify a note.
+Notes live inside the application. In the Windows app, a note can also be stuck to the screen, where it stays while the planner is minimized or closed to the tray. Color is decorative and never the only way to identify a note.
 
 ## Calendar and reminders
 
@@ -32,7 +32,7 @@ Flag overlapping blocks and allow the user to decide whether the overlap is inte
 
 ## Daily Bible verse
 
-Display the verse text, biblical reference and translation name. The user can add verses to a personal library and select one for the day. If no selection exists, choose from the active library and retain that choice for the local date. Show an empty state when the library is empty.
+Display the verse text, biblical reference and translation name. The user can add verses to a personal library and select one for the day. If no selection exists, choose at random from the active library, skipping recently shown verses, and retain that choice for the local date. If the app stays open past midnight, show the new day's verse. Show an empty state when the library is empty.
 
 Any bundled or automatically fetched translation requires an appropriate source and permission to display its text. The initial design uses user-entered verses and does not require an external feed.
 

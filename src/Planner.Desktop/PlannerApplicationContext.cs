@@ -16,6 +16,7 @@ internal sealed class PlannerApplicationContext : ApplicationContext
         window = new PlannerWindow(services);
         notes = new DesktopNotes(store);
         menu.Items.Add("Open planner", null, (_, _) => ShowPlanner());
+        menu.Items.Add("New sticky note", null, (_, _) => notes.AddNew());
         menu.Items.Add("Exit planner", null, (_, _) => ExitPlanner());
         tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "Project Resource Planner", ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => ShowPlanner();

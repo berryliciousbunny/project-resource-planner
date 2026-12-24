@@ -3,21 +3,22 @@
 <h1>@Kind</h1>
 <p class="subtle">Browse @Kind.ToLowerInvariant() across projects. Open a project to add or edit its items.</p>
 <Feedback Error="@Error" Notice="@Notice" />
-<label>Search<input placeholder="Filter this list" @bind="query" @bind:event="oninput" /></label>
+<input class="list-filter" aria-label="@($"Filter {Kind.ToLowerInvariant()}")" placeholder="@($"Filter {Kind.ToLowerInvariant()} by name or project")" @bind="query" @bind:event="oninput" />
 @if (Kind == "Tasks")
 {
     @foreach (var group in new[] { "Incoming", "Accomplished" })
     {
-        <h2>@group tasks</h2>
-        var list = Store.List<WorkTask>().Where(t => Match(t.Title + " " + ProjectName(t.ProjectId)) &&
-            (group == "Accomplished" ? t.Status == "Done" : t.Status != "Done")).OrderBy(t => t.DueDate is null).ThenBy(t => t.DueDate).ToList();
+        var matches = Store.List<WorkTask>().Where(t => Match(t.Title + " " + ProjectName(t.ProjectId)) &&
+            (group == "Accomplished" ? t.Status == "Done" : t.Status != "Done"));
+        var list = (group == "Accomplished" ? matches.OrderByDescending(t => t.CompletedDate)
+            : matches.OrderBy(t => t.DueDate is null).ThenBy(t => t.DueDate)).ToList();
+        <h2>@group tasks <span class="count">@list.Count</span></h2>
         if (list.Count == 0) { <p class="empty">No matching tasks.</p> }
-        foreach (var t in list)
+        else
         {
-            <article class="card task-row"><div><strong>@t.Title</strong>
-                <small><a href="@ProjectLink(t.ProjectId, "tasks")">@ProjectName(t.ProjectId)</a> · @t.Status</small>
-                <small>@(t.Status == "Done" ? "Completed · " + (t.CompletedDate?.ToString("d") ?? "Date not recorded") : "Deadline · " + (t.DueDate?.ToString("d") ?? "No deadline"))</small></div>
-                <button class="secondary" @onclick="() => Toggle(t)">@(t.Status == "Done" ? "Reopen" : "Complete")</button></article>
+            <div class="task-list">
+                @foreach (var t in list) { <TaskRow @key="t.Id" Task="t" ProjectName="@ProjectName(t.ProjectId)" OnToggle="Toggle" /> }
+            </div>
         }
     }
 }
@@ -25,23 +26,23 @@ else if (Kind == "Resources")
 {
     var list = Store.List<Resource>().Where(r => Match(r.Label + " " + ProjectName(r.ProjectId))).OrderByDescending(r => r.Pinned).ToList();
     if (list.Count == 0) { <p class="empty">No matching resources.</p> }
-    foreach (var r in list)
+    else
     {
-        <article class="card task-row"><div><strong>@r.Label</strong><small>@r.Kind · <a href="@ProjectLink(r.ProjectId, "resources")">@ProjectName(r.ProjectId)</a></small></div>
-            <button class="secondary" @onclick="() => Run(() => Opener.Open(r.Location, r.Kind))">Open</button></article>
+        <div class="task-list">
+            @foreach (var r in list)
+            {
+                <article class="task-row"><Icon Name="@(r.Pinned ? "pin" : "resources")" />
+                    <div class="task-text"><strong>@r.Label</strong><small>@r.Kind · <a href="@ProjectLink(r.ProjectId, "resources")">@ProjectName(r.ProjectId)</a></small></div>
+                    <button class="secondary small" @onclick="() => Run(() => Opener.Open(r.Location, r.Kind))">Open</button></article>
+            }
+        </div>
     }
 }
 else
 {
     var list = Store.List<Recap>().Where(r => Match(r.NextActions + " " + r.Accomplishments + " " + ProjectName(r.ProjectId))).OrderByDescending(r => r.CreatedAt).ToList();
     if (list.Count == 0) { <p class="empty">No matching recaps.</p> }
-    foreach (var r in list)
-    {
-        <article class="card"><a href="@ProjectLink(r.ProjectId, "recaps")">@ProjectName(r.ProjectId)</a>
-            <small>@Local(r.CreatedAt)</small><p><strong>Accomplishments</strong></p><p class="multiline">@r.Accomplishments</p>
-            <p><strong>Blockers</strong> @r.Blockers</p><p><strong>Decisions</strong> @r.Decisions</p>
-            <p><strong>Next actions</strong></p><p class="multiline">@r.NextActions</p></article>
-    }
+    foreach (var r in list) { <RecapCard @key="r.Id" Recap="r" ProjectName="@ProjectName(r.ProjectId)" /> }
 }
 @inject ResourceOpener Opener
 @code {

@@ -1,0 +1,19 @@
+<article class="card recap">
+    <div class="heading">
+        @if (ProjectName != null) { <h3><a href="@($"/projects/{Recap.ProjectId}/recaps")">@ProjectName</a></h3> }
+        <small>@Recap.CreatedAt.ToLocalTime().ToString("ddd, MMM d, yyyy, HH:mm")</small>
+    </div>
+    <dl>
+        @foreach (var (title, text) in parts)
+        {
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            <div><dt>@title</dt><dd class="multiline">@text</dd></div>
+        }
+    </dl>
+</article>
+@code {
+    [Parameter, EditorRequired] public Recap Recap { get; set; } = new();
+    [Parameter] public string? ProjectName { get; set; }
+    (string, string)[] parts => [("Next actions", Recap.NextActions), ("Accomplishments", Recap.Accomplishments),
+        ("Blockers", Recap.Blockers), ("Decisions", Recap.Decisions)];
+}

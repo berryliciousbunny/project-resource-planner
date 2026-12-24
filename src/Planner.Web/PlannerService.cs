@@ -126,26 +126,43 @@ public class PlannerService(IDbContextFactory<PlannerDb> factory, PlannerPaths p
             db.SaveChanges();
         }
     }
-    public DailySelection Today()
+    public DailySelection Today() => SelectionFor(DateOnly.FromDateTime(DateTime.Today));
+    public DailySelection SelectionFor(DateOnly date)
     {
         lock (gate)
         {
             using var db = factory.CreateDbContext();
-            var date = DateOnly.FromDateTime(DateTime.Today);
             var selection = db.Selections.SingleOrDefault(s => s.Date == date);
-            if (selection != null) return selection;
-            var verses = db.Verses.Where(v => !v.Archived).OrderBy(v => v.Id).Select(v => v.Id).ToList();
+            if (selection != null)
+            {
+                if (selection.VerseId is null && RandomVerse(db) is int verseId)
+                {
+                    selection.VerseId = verseId;
+                    db.SaveChanges();
+                }
+                return selection;
+            }
             var affirmations = db.Affirmations.Where(a => !a.Archived).OrderBy(a => a.Id).Select(a => a.Id).ToList();
             selection = new DailySelection
             {
                 Date = date,
-                VerseId = verses.Count == 0 ? null : verses[date.DayNumber % verses.Count],
+                VerseId = RandomVerse(db),
                 AffirmationId = affirmations.Count == 0 ? null : affirmations[date.DayNumber % affirmations.Count]
             };
             db.Selections.Add(selection);
             db.SaveChanges();
             return selection;
         }
+    }
+    // Skips recently shown verses, so none repeats until at least half the library has had a turn.
+    private static int? RandomVerse(PlannerDb db)
+    {
+        var verses = db.Verses.Where(v => !v.Archived).Select(v => v.Id).ToList();
+        if (verses.Count == 0) return null;
+        var recent = db.Selections.Where(s => s.VerseId != null).OrderByDescending(s => s.Date)
+            .Take(verses.Count / 2).Select(s => s.VerseId!.Value).ToHashSet();
+        var choices = verses.Where(id => !recent.Contains(id)).ToList();
+        return choices[Random.Shared.Next(choices.Count)];
     }
     public byte[] Backup()
     {

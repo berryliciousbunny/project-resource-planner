@@ -2,6 +2,16 @@
 <PageTitle>Daily workspace · Resource Planner</PageTitle>
 <h1>Daily workspace</h1>
 <p class="subtle">Plan your time, capture thoughts and set your focus.</p>
-<section class="daily-schedule"><Schedule /></section>
-<section><NotesBoard /></section>
-<Inspiration />
+<div class="project-tabs" role="tablist" aria-label="Daily workspace sections">
+    @foreach (var name in new[] { "Timetable", "Sticky notes", "Inspiration" })
+    {
+        <button role="tab" aria-selected="@(tab == name ? "true" : "false")" @onclick="() => tab = name">@name</button>
+    }
+</div>
+@* Hidden sections stay rendered so that unsaved text is kept when switching tabs. *@
+<section class="daily-schedule" hidden="@(tab != "Timetable")"><Schedule /></section>
+<section class="notes-area" hidden="@(tab != "Sticky notes")"><NotesBoard /></section>
+<section class="inspiration" hidden="@(tab != "Inspiration")"><Inspiration /></section>
+@code {
+    string tab = "Timetable";
+}
