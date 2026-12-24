@@ -1,0 +1,34 @@
+@page "/settings"
+@inherits PlannerPage
+@inject PlannerPaths Paths
+@inject IBackupExport BackupExport
+<PageTitle>Settings · Resource Planner</PageTitle>
+<h1>Settings</h1>
+<Feedback Error="@Error" Notice="@Notice" />
+<section class="card form">
+    <h2>Data and backups</h2>
+    <p>Database directory</p><code>@Paths.DataDirectory</code>
+    <p>Download a consistent copy of the planner database. Linked files are stored separately.</p>
+    <button @onclick="Export">Save backup</button>
+    <h3>Restore backup</h3>
+    <p>Restoring replaces the current planner database. Download a backup of your current data first.</p>
+    <InputFile OnChange="SelectFile" accept=".db" />
+    @if (backup != null)
+    {
+        <label class="check"><input type="checkbox" @bind="confirm" /> I understand this replaces current data</label>
+        <button disabled="@(!confirm)" @onclick="Restore">Restore database</button>
+    }
+</section>
+@code {
+    byte[]? backup;
+    bool confirm;
+    async Task Export() => await RunAsync(() => BackupExport.ExportAsync());
+    async Task SelectFile(InputFileChangeEventArgs e) => await RunAsync(async () =>
+    {
+        backup = null; confirm = false;
+        using var stream = e.File.OpenReadStream(50 * 1024 * 1024);
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory); backup = memory.ToArray();
+    });
+    void Restore() => Run(() => { if (backup == null || !confirm) return; Store.Restore(backup); backup = null; confirm = false; Notice = "Database restored. Reload the page to refresh all views."; });
+}

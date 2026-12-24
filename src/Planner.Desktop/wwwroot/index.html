@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <link rel="stylesheet" href="app.css" />
+    <title>Project Resource Planner</title>
+</head>
+<body>
+    <div id="app"><span id="startup-message">Starting Resource Planner…</span></div>
+    <div id="blazor-error-ui" style="display:none; position:fixed; bottom:0; padding:12px; background:#ffe8a8; color:#222;">
+        The planner encountered an error. Close and reopen the application.
+    </div>
+    <script>
+        setTimeout(function () {
+            var startup = document.getElementById('startup-message');
+            if (startup) startup.textContent = 'Startup is taking longer than expected. Close and reopen the planner to try again.';
+        }, 10000);
+    </script>
+    <script src="_framework/blazor.webview.js"></script>
+</body>
+</html>
+

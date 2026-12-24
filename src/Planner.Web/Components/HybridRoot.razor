@@ -1,0 +1,12 @@
+<ErrorBoundary>
+    <ChildContent>
+        <Routes />
+    </ChildContent>
+    <ErrorContent Context="exception">
+        <main style="padding:24px;font-family:Segoe UI, sans-serif">
+            <h1>Resource Planner could not display this page</h1>
+            <p>@exception.Message</p>
+            <p>Close and reopen the application to try again.</p>
+        </main>
+    </ErrorContent>
+</ErrorBoundary>

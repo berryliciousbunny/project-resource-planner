@@ -1,0 +1,8 @@
+@page "/projects/{Id:int}/recaps"
+
+<ProjectWorkspace Id="@Id" Section="Recaps" />
+
+@code {
+    [Parameter] public int Id { get; set; }
+}
+

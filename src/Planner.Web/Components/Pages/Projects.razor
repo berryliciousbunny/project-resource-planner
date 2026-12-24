@@ -1,0 +1,42 @@
+@page "/projects"
+@inherits PlannerPage
+@inject NavigationManager Nav
+<PageTitle>Projects · Resource Planner</PageTitle>
+<div class="heading"><h1>Projects</h1><button @onclick="New">New project</button></div>
+<Feedback Error="@Error" Notice="@Notice" />
+@if (editing)
+{
+    <section class="card form">
+        <h2>@(draft.Id == 0 ? "New project" : "Edit project")</h2>
+        <label>Name<input @bind="draft.Name" /></label>
+        <label>Description<textarea @bind="draft.Description"></textarea></label>
+        <label>Tags<input @bind="draft.Tags" placeholder="Separate tags with commas" /></label>
+        <label>Category<select @bind="draft.CategoryId"><option value="">None</option>
+            @foreach (var c in Store.List<Category>().OrderBy(c => c.Name)) { <option value="@c.Id">@c.Name</option> }
+        </select></label>
+        <label>Status<select @bind="draft.Status">@foreach (var s in statuses) { <option>@s</option> }</select></label>
+        <label>Priority<select @bind="draft.Priority">@foreach (var s in priorities) { <option>@s</option> }</select></label>
+        <label>Due date<input type="date" @bind="draft.DueDate" /></label>
+        <div class="row"><button @onclick="Save">Save project</button><button class="secondary" @onclick="() => editing = false">Cancel</button></div>
+    </section>
+}
+<label>Filter status<select @bind="filter"><option>All</option>@foreach (var s in statuses) { <option>@s</option> }</select></label>
+@foreach (var p in Store.List<Project>().Where(p => filter == "All" || p.Status == filter).OrderByDescending(p => p.UpdatedAt))
+{
+    <article class="card">
+        <div class="heading"><a href="@($"/projects/{p.Id}")"><h2>@p.Name</h2></a><button class="secondary" @onclick="() => Edit(p)">Edit</button></div>
+        <p>@p.Description</p><span class="badge">@p.Status</span> <span class="badge">@p.Priority</span>
+        @foreach (var tag in p.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) { <span class="badge">@tag</span> }
+    </article>
+}
+@if (Store.List<Project>().Count == 0) { <p class="empty">Create your first project to get started.</p> }
+@code {
+    static string[] statuses = ["Planning", "Active", "Paused", "Completed", "Archived"];
+    static string[] priorities = ["Critical", "High", "Medium", "Low"];
+    string filter = "All";
+    bool editing;
+    Project draft = new();
+    void New() { draft = new(); editing = true; Error = null; }
+    void Edit(Project p) { draft = p; editing = true; Error = null; }
+    void Save() => Run(() => { Store.Save(draft, draft.Id == 0 ? null : "Project updated"); editing = false; Notice = "Project saved."; });
+}

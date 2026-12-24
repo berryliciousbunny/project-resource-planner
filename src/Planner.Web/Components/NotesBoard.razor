@@ -1,0 +1,51 @@
+@inherits PlannerPage
+@inject DesktopNotesOptions Desktop
+<h2>Sticky notes</h2>
+<Feedback Error="@Error" Notice="@Notice" />
+<section class="card form">
+    <label>Note<textarea @bind="draft.Text"></textarea></label>
+    <label>Color<select @bind="draft.Color"><option>Amber</option><option>Blue</option><option>Mint</option><option>Rose</option></select></label>
+    <label>Project<select @bind="draft.ProjectId"><option value="">None</option>
+        @foreach (var p in Store.List<Project>()) { <option value="@p.Id">@p.Name</option> }
+    </select></label>
+    <label class="check"><input type="checkbox" @bind="draft.Pinned" /> Pin in planner</label>
+    @if (Desktop.Available)
+    {
+        <label class="check"><input type="checkbox" @bind="draft.DesktopVisible" /> Show on Windows desktop</label>
+        <label class="check"><input type="checkbox" @bind="draft.DesktopTopMost" /> Keep desktop note above other windows</label>
+        <small>Desktop notes remain available while the planner runs in the notification area.</small>
+    }
+    <div class="row"><button @onclick="Save">Save note</button><button class="secondary" @onclick="() => draft = new()">Clear</button></div>
+</section>
+<div class="row">
+    <label class="check"><input type="checkbox" @bind="archived" /> Show archived</label>
+    <button class="secondary" @onclick="Refresh">Refresh notes</button>
+</div>
+@foreach (var n in Store.List<StickyNote>().Where(n => n.Archived == archived).OrderByDescending(n => n.Pinned))
+{
+    <article class="sticky @ColorClass(n.Color)">
+        <p class="multiline">@n.Text</p>
+        @if (n.DesktopVisible && !n.Archived) { <small>Shown on desktop</small> }
+        <div class="row">
+            <button class="secondary" @onclick="() => Edit(n)">Edit</button>
+            <button class="secondary" @onclick="() => TogglePin(n)">@(n.Pinned ? "Unpin" : "Pin")</button>
+            @if (Desktop.Available && !n.Archived)
+            { <button class="secondary" @onclick="() => ToggleDesktop(n)">@(n.DesktopVisible ? "Hide desktop" : "Show on desktop")</button> }
+            <button class="secondary" @onclick="() => Archive(n)">@(n.Archived ? "Restore" : "Archive")</button>
+        </div>
+    </article>
+}
+@code {
+    StickyNote draft = new();
+    bool archived;
+    static string ColorClass(string color) => color.ToLowerInvariant() switch { "blue" => "blue", "mint" => "mint", "rose" => "rose", _ => "amber" };
+    void Edit(StickyNote n) => draft = new() { Id = n.Id, Text = n.Text, Color = n.Color, ProjectId = n.ProjectId,
+        Pinned = n.Pinned, Archived = n.Archived, DesktopVisible = n.DesktopVisible, DesktopTopMost = n.DesktopTopMost,
+        DesktopX = n.DesktopX, DesktopY = n.DesktopY };
+    void Save() => Run(() => { Store.Save(draft); draft = new(); Notice = "Note saved."; });
+    void TogglePin(StickyNote n) => Run(() => { n.Pinned = !n.Pinned; Store.Save(n); });
+    void ToggleDesktop(StickyNote n) => Run(() => { n.DesktopVisible = !n.DesktopVisible; Store.Save(n); });
+    void Archive(StickyNote n) => Run(() => { n.Archived = !n.Archived; if (n.Archived) n.DesktopVisible = false; Store.Save(n); });
+    void Refresh() { Error = Notice = null; }
+}
+

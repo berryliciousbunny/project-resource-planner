@@ -1,0 +1,6 @@
+@if (!string.IsNullOrEmpty(Error)) { <p class="alert" role="alert">@Error</p> }
+@if (!string.IsNullOrEmpty(Notice)) { <p class="notice" role="status">@Notice</p> }
+@code {
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Notice { get; set; }
+}

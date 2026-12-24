@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+dist/
+tools/seed-data/*.zip
+tools/seed-data/projects.local.json
+tools/seed-data/tasks.local.json

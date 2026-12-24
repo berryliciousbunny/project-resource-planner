@@ -1,0 +1,60 @@
+@page "/integrations"
+@inherits PlannerPage
+@inject ProviderService Providers
+@inject GitService Git
+<PageTitle>Integrations · Resource Planner</PageTitle>
+<h1>Integrations</h1>
+<p class="subtle">Link provider items from a project’s resource section, then refresh their metadata here.</p>
+<Feedback Error="@Error" Notice="@Notice" />
+<p>Notion and Google refresh use access tokens supplied to the application process. GitHub public repositories can be refreshed without a token.</p>
+@foreach (var r in Store.List<Resource>().Where(r => r.Kind is "Notion" or "Gmail" or "Drive" or "GitHub"))
+{
+    <article class="card">
+        <div class="heading"><strong>@r.Label</strong><span class="badge">@r.Kind</span></div>
+        <a href="@($"/projects/{r.ProjectId}")">Project</a>
+        <p>@r.Metadata</p>
+        <small>@(r.RefreshedAt.HasValue ? "Refreshed " + Local(r.RefreshedAt.Value) : "Not refreshed")</small>
+        <button @onclick="() => Refresh(r)" disabled="@busy">Refresh metadata</button>
+    </article>
+}
+<h2>Publish local Git commits</h2>
+<p>Select a local repository resource with an upstream branch configured in Git.</p>
+<section class="card form">
+    <label>Repository<select @bind="repoId" @bind:after="ClearPreview"><option value="0">Choose repository</option>
+        @foreach (var r in Repos) { <option value="@r.Id">@r.Label · @r.Location</option> }
+    </select></label>
+    <button disabled="@(repoId == 0 || busy)" @onclick="Preview">Preview push</button>
+    @if (preview != null)
+    {
+        <p>Remote · @preview.Remote</p><p>Local branch · @preview.Branch</p><p>Destination · @preview.Destination</p>
+        <pre>@(string.IsNullOrEmpty(preview.Commits) ? "No pending commits" : preview.Commits)</pre>
+        <label class="check"><input type="checkbox" @bind="confirmed" /> Confirm publication to this destination</label>
+        <button disabled="@(!confirmed || busy || string.IsNullOrEmpty(preview.Commits))" @onclick="Push">Push commits</button>
+    }
+</section>
+@code {
+    int repoId;
+    bool busy, confirmed;
+    PushPreview? preview;
+    List<Resource> Repos => Store.List<Resource>().Where(r => r.Kind == "Repository").ToList();
+    void ClearPreview() { preview = null; confirmed = false; }
+    async Task Refresh(Resource r) => await RunAsync(async () =>
+    {
+        busy = true;
+        try { r.Metadata = await Providers.Refresh(r); r.RefreshedAt = DateTime.UtcNow; Store.Save(r); Notice = "Metadata refreshed."; }
+        finally { busy = false; }
+    });
+    async Task Preview() => await RunAsync(async () =>
+    {
+        ClearPreview(); busy = true;
+        try { preview = await Git.Preview(Repos.Single(r => r.Id == repoId).Location); }
+        finally { busy = false; }
+    });
+    async Task Push() => await RunAsync(async () =>
+    {
+        if (preview == null || !confirmed) return;
+        busy = true;
+        try { Notice = await Git.Push(preview); ClearPreview(); }
+        finally { busy = false; }
+    });
+}

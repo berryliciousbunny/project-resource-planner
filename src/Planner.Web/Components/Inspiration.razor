@@ -1,0 +1,120 @@
+@inherits PlannerPage
+<h2>Daily inspiration</h2>
+<Feedback Error="@Error" Notice="@Notice" />
+<div class="daily-grid">
+    <article class="card">
+        <h3>Bible verse</h3>
+        @if (TodayVerse is Verse selectedVerse)
+        {
+            <blockquote>@selectedVerse.Text</blockquote><p>@selectedVerse.Reference · @selectedVerse.Translation</p>
+        }
+        else { <p class="subtle">Add a verse to your library below.</p> }
+        <label>Today's verse<select @onchange="SelectVerse" value="@selection.VerseId">
+            <option value="">Choose verse</option>
+            @foreach (var verse in Store.List<Verse>().Where(v => !v.Archived)) { <option value="@verse.Id">@verse.Reference · @verse.Translation</option> }
+        </select></label>
+    </article>
+    <article class="card">
+        <h3>Affirmation</h3>
+        @if (TodayAffirmation is Affirmation selectedAffirmation) { <blockquote>@selectedAffirmation.Text</blockquote> }
+        else { <p class="subtle">Add an affirmation to your library below.</p> }
+        <label>Today's affirmation<select @onchange="SelectAffirmation" value="@selection.AffirmationId">
+            <option value="">Choose affirmation</option>
+            @foreach (var affirmation in Store.List<Affirmation>().Where(a => !a.Archived)) { <option value="@affirmation.Id">@affirmation.Text</option> }
+        </select></label>
+    </article>
+</div>
+<section class="card">
+    <h3>Lock-in quote session</h3>
+    @if (sessionQuote != null)
+    {
+        <div class="focus-quote"><blockquote>@sessionQuote.Text</blockquote><p>@sessionQuote.Attribution</p></div>
+        <button @onclick="EndSession">End session</button>
+    }
+    else
+    {
+        <label>Quote<select @bind="quoteId"><option value="0">Choose a quote</option>
+            @foreach (var q in Store.List<Quote>().Where(q => !q.Archived)) { <option value="@q.Id">@q.Text</option> }
+        </select></label>
+        <div class="row"><button disabled="@(quoteId == 0)" @onclick="StartSession">Start session</button>
+            <button class="secondary" @onclick="RandomSession">Random quote</button></div>
+    }
+</section>
+<details class="card">
+    <summary>Manage verse library</summary>
+    <div class="form">
+        <label>Verse text<textarea @bind="verseDraft.Text"></textarea></label>
+        <label>Reference<input @bind="verseDraft.Reference" placeholder="e.g. Psalm 23:1" /></label>
+        <label>Translation<input @bind="verseDraft.Translation" /></label>
+        <div class="row"><button @onclick="SaveVerse">Save verse</button><button class="secondary" @onclick="() => verseDraft = new()">Clear</button></div>
+    </div>
+    @foreach (var v in Store.List<Verse>())
+    {
+        <div class="row list-row"><span>@v.Reference · @v.Translation @(v.Archived ? "(Archived)" : "")</span>
+            <button class="secondary" @onclick="() => verseDraft = v">Edit</button>
+            <button class="secondary" @onclick="() => ArchiveVerse(v)">@(v.Archived ? "Restore" : "Archive")</button></div>
+    }
+</details>
+<details class="card">
+    <summary>Manage affirmations</summary>
+    <div class="form"><label>Affirmation<textarea @bind="affirmationDraft.Text"></textarea></label>
+        <div class="row"><button @onclick="SaveAffirmation">Save affirmation</button><button class="secondary" @onclick="() => affirmationDraft = new()">Clear</button></div>
+    </div>
+    @foreach (var a in Store.List<Affirmation>())
+    {
+        <div class="row list-row"><span>@a.Text @(a.Archived ? "(Archived)" : "")</span>
+            <button class="secondary" @onclick="() => affirmationDraft = a">Edit</button>
+            <button class="secondary" @onclick="() => ArchiveAffirmation(a)">@(a.Archived ? "Restore" : "Archive")</button></div>
+    }
+</details>
+<details class="card">
+    <summary>Manage personal quotes</summary>
+    <div class="form"><label>Quote<textarea @bind="quoteDraft.Text"></textarea></label>
+        <label>Attribution (optional)<input @bind="quoteDraft.Attribution" /></label>
+        <div class="row"><button @onclick="SaveQuote">Save quote</button><button class="secondary" @onclick="() => quoteDraft = new()">Clear</button></div>
+    </div>
+    @foreach (var q in Store.List<Quote>())
+    {
+        <div class="row list-row"><span>@q.Text @(q.Archived ? "(Archived)" : "")</span>
+            <button class="secondary" @onclick="() => quoteDraft = q">Edit</button>
+            <button class="secondary" @onclick="() => ArchiveQuote(q)">@(q.Archived ? "Restore" : "Archive")</button></div>
+    }
+</details>
+@code {
+    DailySelection selection = new();
+    Verse verseDraft = new();
+    Affirmation affirmationDraft = new();
+    Quote quoteDraft = new();
+    Quote? sessionQuote;
+    FocusSession? session;
+    int quoteId;
+    protected override void OnInitialized()
+    {
+        selection = Store.Today();
+        session = Store.List<FocusSession>().Where(s => s.EndedAt == null).OrderByDescending(s => s.StartedAt).FirstOrDefault();
+        if (session != null) sessionQuote = Store.List<Quote>().FirstOrDefault(q => q.Id == session.QuoteId);
+    }
+    Verse? TodayVerse => Store.List<Verse>().FirstOrDefault(v => v.Id == selection.VerseId);
+    Affirmation? TodayAffirmation => Store.List<Affirmation>().FirstOrDefault(a => a.Id == selection.AffirmationId);
+    void SelectVerse(ChangeEventArgs e) => Run(() => { selection.VerseId = int.TryParse(e.Value?.ToString(), out var id) ? id : null; Store.Save(selection); });
+    void SelectAffirmation(ChangeEventArgs e) => Run(() => { selection.AffirmationId = int.TryParse(e.Value?.ToString(), out var id) ? id : null; Store.Save(selection); });
+    void SaveVerse() => Run(() => { Store.Save(verseDraft); verseDraft = new(); Notice = "Verse saved."; });
+    void SaveAffirmation() => Run(() => { Store.Save(affirmationDraft); affirmationDraft = new(); Notice = "Affirmation saved."; });
+    void SaveQuote() => Run(() => { Store.Save(quoteDraft); quoteDraft = new(); Notice = "Quote saved."; });
+    void ArchiveVerse(Verse v) => Run(() => { v.Archived = !v.Archived; Store.Save(v); });
+    void ArchiveAffirmation(Affirmation a) => Run(() => { a.Archived = !a.Archived; Store.Save(a); });
+    void ArchiveQuote(Quote q) => Run(() => { q.Archived = !q.Archived; Store.Save(q); });
+    void StartSession() => Run(() => Start(quoteId));
+    void RandomSession() => Run(() =>
+    {
+        var quotes = Store.List<Quote>().Where(q => !q.Archived).ToList();
+        if (quotes.Count == 0) throw new ArgumentException("Add a quote first.");
+        Start(quotes[Random.Shared.Next(quotes.Count)].Id);
+    });
+    void Start(int id)
+    {
+        sessionQuote = Store.List<Quote>().Single(q => q.Id == id && !q.Archived);
+        session = new FocusSession { QuoteId = id }; Store.Save(session);
+    }
+    void EndSession() => Run(() => { if (session != null) { session.EndedAt = DateTime.UtcNow; Store.Save(session); } session = null; sessionQuote = null; });
+}

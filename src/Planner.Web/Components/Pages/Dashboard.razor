@@ -1,0 +1,38 @@
+@page "/"
+@inherits PlannerPage
+
+<PageTitle>Dashboard · Resource Planner</PageTitle>
+<h1>Dashboard</h1>
+<p class="subtle">Your priorities and recent work at a glance.</p>
+<div class="stats">
+    <article><strong>@Active.Count</strong><span>Active projects</span></article>
+    <article><strong>@(Store.List<WorkTask>().Count(t => t.Status != "Done" && t.DueDate == DateOnly.FromDateTime(DateTime.Today)))</strong><span>Tasks due today</span></article>
+    <article><strong>@(Store.List<StickyNote>().Count(n => n.Pinned && !n.Archived))</strong><span>Pinned notes</span></article>
+</div>
+<div class="heading"><h2>Priority projects</h2><a class="button" href="/projects">Manage projects</a></div>
+@if (Active.Count == 0)
+{
+    <p class="empty">No active projects yet. <a href="/projects">Create a project</a>.</p>
+}
+@foreach (var p in Active)
+{
+    var tasks = Store.List<WorkTask>().Where(t => t.ProjectId == p.Id && !t.IsMilestone).ToList();
+    var percent = tasks.Count == 0 ? 0 : tasks.Count(t => t.Status == "Done") * 100 / tasks.Count;
+    <article class="card">
+        <div class="heading"><a href="@($"/projects/{p.Id}")"><h3>@p.Name</h3></a><span class="badge">@p.Priority</span></div>
+        <div class="progress"><span style="width:@(percent)%"></span></div>
+        <small>@(tasks.Count == 0 ? "No tasks" : $"{percent}% complete") · @p.Status</small>
+    </article>
+}
+<h2>Recent recaps</h2>
+@foreach (var r in Store.List<Recap>().OrderByDescending(r => r.CreatedAt).Take(5))
+{
+    <article class="card"><a href="@($"/projects/{r.ProjectId}")">@Name(r.ProjectId)</a>
+        <small>@Local(r.CreatedAt)</small><p>Next action · @r.NextActions</p></article>
+}
+@code {
+    List<Project> Active => Store.List<Project>().Where(p => p.Status == "Active")
+        .OrderBy(p => Array.IndexOf(new[] { "Critical", "High", "Medium", "Low" }, p.Priority))
+        .ThenByDescending(p => p.UpdatedAt).ThenBy(p => p.Id).ToList();
+    string Name(int id) => Store.List<Project>().FirstOrDefault(p => p.Id == id)?.Name ?? "Project";
+}

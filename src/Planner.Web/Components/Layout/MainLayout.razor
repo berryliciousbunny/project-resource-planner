@@ -1,0 +1,75 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ReminderWorker Worker
+@inject NavigationManager Nav
+
+<div class="shell" data-theme="@theme">
+    <aside class="sidebar">
+        <a class="brand" href="/">Resource Planner</a>
+        <div class="subtle">Personal workspace</div>
+        <nav>
+            <NavLink href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
+            <NavLink href="/projects">Projects</NavLink>
+            <NavLink href="/tasks">Tasks</NavLink>
+            <NavLink href="/resources">Resources</NavLink>
+            <NavLink href="/recaps">Recaps</NavLink>
+            <NavLink href="/daily">Daily workspace</NavLink>
+            <NavLink href="/categories">Categories</NavLink>
+            <NavLink href="/integrations">Integrations</NavLink>
+            <NavLink href="/settings">Settings</NavLink>
+        </nav>
+        <label>Appearance
+            <select value="@theme" @onchange="ChangeTheme">
+                <option>System</option><option>Light</option><option>Dark</option>
+            </select>
+        </label>
+    </aside>
+    <main>
+        <form class="global-search" @onsubmit="Search" @onsubmit:preventDefault>
+            <input aria-label="Search workspace" placeholder="Search projects, tasks and resources" @bind="query" />
+            <button type="submit">Search</button>
+        </form>
+        @if (due.Count > 0)
+        {
+            <section class="alert" aria-label="Due reminders">
+                <strong>Reminders due</strong>
+                @foreach (var r in due)
+                {
+                    <div class="row">
+                        <span>@(events.FirstOrDefault(e => e.Id == r.EventId)?.Title ?? "Event")</span>
+                        <button @onclick="() => Snooze(r)">Snooze 10 min</button>
+                        <button @onclick="() => Dismiss(r)">Dismiss</button>
+                    </div>
+                }
+            </section>
+        }
+        @Body
+    </main>
+</div>
+@code {
+    string theme = "System";
+    string query = "";
+    List<Reminder> due = [];
+    List<CalendarEvent> events = [];
+    protected override void OnInitialized()
+    {
+        theme = Store.List<Preference>().FirstOrDefault(p => p.Key == "theme")?.Value ?? "System";
+        Refresh();
+        Worker.Changed += OnReminder;
+    }
+    void Refresh()
+    {
+        due = Store.List<Reminder>().Where(r => !r.Dismissed && (r.SnoozedUntil ?? r.DueUtc) <= DateTime.UtcNow).ToList();
+        events = Store.List<CalendarEvent>();
+    }
+    void OnReminder() => _ = InvokeAsync(() => { Refresh(); StateHasChanged(); });
+    void ChangeTheme(ChangeEventArgs e)
+    {
+        theme = e.Value?.ToString() ?? "System";
+        Store.SetTheme(theme);
+    }
+    void Search() => Nav.NavigateTo("/search?q=" + Uri.EscapeDataString(query.Trim()));
+    void Snooze(Reminder r) { r.SnoozedUntil = DateTime.UtcNow.AddMinutes(10); Store.Save(r); Refresh(); }
+    void Dismiss(Reminder r) { r.Dismissed = true; Store.Save(r); Refresh(); }
+    public void Dispose() => Worker.Changed -= OnReminder;
+}

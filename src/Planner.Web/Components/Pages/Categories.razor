@@ -1,0 +1,17 @@
+@page "/categories"
+@inherits PlannerPage
+<PageTitle>Categories · Resource Planner</PageTitle>
+<h1>Categories</h1>
+<Feedback Error="@Error" Notice="@Notice" />
+<section class="card form">
+    <label>Category name<input @bind="draft.Name" /></label>
+    <div class="row"><button @onclick="Save">Save category</button><button class="secondary" @onclick="() => draft = new()">Clear</button></div>
+</section>
+@foreach (var c in Store.List<Category>().OrderBy(c => c.Name))
+{
+    <div class="card row"><strong>@c.Name</strong><button class="secondary" @onclick="() => draft = c">Edit</button></div>
+}
+@code {
+    Category draft = new();
+    void Save() => Run(() => { Store.Save(draft); draft = new(); Notice = "Category saved."; });
+}

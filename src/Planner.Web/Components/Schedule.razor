@@ -1,0 +1,286 @@
+@inherits PlannerPage
+
+<div class="heading">
+    <h2>Calendar and timetable</h2>
+    <button class="secondary" @onclick="() => OpenNew(selected.Date, 9, true)">New calendar event</button>
+</div>
+<Feedback Error="@(!editorOpen ? Error : null)" Notice="@Notice" />
+<div class="row schedule-toolbar">
+    <button class="secondary" @onclick="() => Shift(-1)">Previous</button>
+    <button class="secondary" @onclick="() => selected = DateTime.Today">Today</button>
+    <button class="secondary" @onclick="() => Shift(1)">Next</button>
+    <label>Go to date<input type="date" @bind="selected" /></label>
+    <label>View<select @bind="view"><option>Week</option><option>Month</option></select></label>
+    @if (view == "Week")
+    {
+        <label class="check"><input type="checkbox" @bind="weekends" /> Show weekends</label>
+    }
+</div>
+@if (view == "Month")
+{
+    <h3>@selected.ToString("MMMM yyyy")</h3>
+    <div class="month-grid">
+        @foreach (var day in MonthDays())
+        {
+            <button class="secondary day-cell" @onclick="() => SelectWeek(day)">
+                @day.ToString("ddd d") <small>@Items(day).Count() items</small>
+            </button>
+        }
+    </div>
+}
+else
+{
+    <h3>@WeekStart.ToString("MMM d") – @WeekStart.AddDays(6).ToString("MMM d, yyyy")</h3>
+    <p class="subtle">Double-click an empty cell to plan work. Select an existing block to edit it.</p>
+    <div class="week-table-scroll">
+        <table class="week-table">
+            <thead>
+                <tr>
+                    <th scope="col">Time of day</th>
+                    @foreach (var day in WeekDays())
+                    { <th scope="col" class="@(day.Date == DateTime.Today ? "today-heading" : "")">@day.ToString("ddd") <small>@day.ToString("MMM d")</small></th> }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var period in periods)
+                {
+                    <tr>
+                        <th scope="row">@period.Name <small>@period.Range</small></th>
+                        @foreach (var day in WeekDays())
+                        {
+                            <td class="week-cell" @ondblclick="() => OpenNew(day, period.Hour, false)">
+                                @foreach (var item in Items(day).Where(i => PeriodFor(i.Start.Hour) == period.Name))
+                                {
+                                    <button class="week-entry @ColorClass(item.Color) @(item.IsEvent ? "calendar-entry" : "")"
+                                        @onclick="() => OpenItem(item)" @ondblclick:stopPropagation>
+                                        <small>@item.Start.ToString("HH:mm")–@item.End.ToString("HH:mm") @(item.IsEvent ? "· Event" : "")</small>
+                                        <strong>@item.Title</strong>
+                                        @if (!string.IsNullOrWhiteSpace(item.Description)) { <span>@item.Description</span> }
+                                        @if (item.ProjectId.HasValue) { <small>@ProjectName(item.ProjectId.Value)</small> }
+                                    </button>
+                                }
+                                <button class="cell-add" aria-label="@($"Add block on {day:dddd}, {period.Name}")"
+                                    @onclick="() => OpenNew(day, period.Hour, false)" @ondblclick:stopPropagation>+ Add</button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (editorOpen)
+{
+    <div class="modal-backdrop" @onkeydown="OnKeyDown">
+        <section class="schedule-dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-dialog-title">
+            <div class="heading">
+                <h2 id="schedule-dialog-title">@(editId == 0 ? (isEvent ? "New calendar event" : "New time block") : (isEvent ? "Edit calendar event" : "Edit time block"))</h2>
+                <button class="secondary" aria-label="Close editor" @onclick="CloseEditor">Close</button>
+            </div>
+            <Feedback Error="@Error" />
+            <form class="form" @onsubmit="SaveEditor" @onsubmit:preventDefault>
+                @if (editId == 0)
+                {
+                    <label>Type<select @bind="isEvent"><option value="false">Time block</option><option value="true">Calendar event</option></select></label>
+                }
+                <label>Title of work<input @ref="titleInput" @bind="title" required maxlength="200" /></label>
+                @if (!isEvent)
+                {
+                    <label>Description<textarea @bind="description" placeholder="What will you work on?"></textarea></label>
+                }
+                <div class="dialog-fields">
+                    <label>From date<input type="date" @bind="startDate" required /></label>
+                    <label>From time<input type="time" @bind="startTime" @bind:format="HH:mm" required /></label>
+                    <label>To date<input type="date" @bind="endDate" required /></label>
+                    <label>To time<input type="time" @bind="endTime" @bind:format="HH:mm" required /></label>
+                </div>
+                <label>Project<select @bind="projectId" @bind:after="ProjectChanged">
+                    <option value="">No project</option>
+                    @foreach (var p in projects.OrderBy(p => p.Name)) { <option value="@p.Id">@p.Name</option> }
+                </select></label>
+                @if (!isEvent)
+                {
+                    <label>Project to-do<select @bind="taskId" @bind:after="TaskChanged">
+                        <option value="">No linked to-do</option>
+                        @foreach (var group in projects.OrderBy(p => p.Name))
+                        {
+                            var available = tasks.Where(t => t.ProjectId == group.Id && (t.Status != "Done" || t.Id == taskId)).ToList();
+                            if (available.Count > 0)
+                            {
+                                <optgroup label="@group.Name">
+                                    @foreach (var t in available) { <option value="@t.Id">@t.Title · @t.Status</option> }
+                                </optgroup>
+                            }
+                        }
+                    </select></label>
+                    <small>Select a to-do to link this block to a project task, or leave it unlinked and enter your own title above.</small>
+                    <fieldset class="color-picker">
+                        <legend>Pastel color</legend>
+                        @foreach (var color in colors)
+                        {
+                            <button type="button" class="color-swatch @ColorClass(color) @(selectedColor == color ? "chosen" : "")"
+                                aria-pressed="@(selectedColor == color)" @onclick="() => selectedColor = color">@color</button>
+                        }
+                    </fieldset>
+                }
+                else
+                {
+                    <label class="check"><input type="checkbox" @bind="hasReminder" /> Add reminder</label>
+                    @if (hasReminder)
+                    { <label>Remind at<input type="datetime-local" @bind="remindAt" @bind:format="yyyy-MM-ddTHH:mm" required /></label> }
+                }
+                @if (!isEvent && Overlaps()) { <p class="alert">This time overlaps another block or event. You can still save it.</p> }
+                <div class="row dialog-actions">
+                    <button type="submit">Save</button>
+                    <button type="button" class="secondary" @onclick="CloseEditor">Cancel</button>
+                    @if (editId != 0) { <button type="button" class="secondary" @onclick="() => confirmDelete = true">Delete</button> }
+                </div>
+                @if (confirmDelete)
+                {
+                    <div class="alert">
+                        <p>Delete this @(isEvent ? "event" : "time block")?</p>
+                        <button type="button" @onclick="DeleteItem">Confirm delete</button>
+                        <button type="button" class="secondary" @onclick="() => confirmDelete = false">Keep</button>
+                    </div>
+                }
+            </form>
+        </section>
+    </div>
+}
+
+@code {
+    record Period(string Name, string Range, int Hour);
+    record Entry(int Id, string Title, string Description, string Color, bool IsEvent,
+        DateTime Start, DateTime End, int? ProjectId);
+    static readonly Period[] periods = [
+        new("Morning", "00:00–11:59", 9), new("Noon", "12:00–16:59", 13), new("Evening", "17:00–23:59", 18)
+    ];
+    static readonly string[] colors = ["Lavender", "Mint", "Peach", "Sky", "Rose", "Butter"];
+    DateTime selected = DateTime.Today;
+    string view = "Week";
+    bool weekends = DateTime.Today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    bool editorOpen, isEvent, confirmDelete, hasReminder, focusTitle;
+    int editId;
+    string title = "", description = "", selectedColor = "Lavender";
+    TimeOnly startTime = new(9, 0), endTime = new(10, 0);
+    string previousTaskTitle = "";
+    int? projectId, taskId;
+    DateOnly startDate, endDate;
+    DateTime remindAt;
+    ElementReference titleInput;
+    List<TimeBlock> blocks = [];
+    List<CalendarEvent> events = [];
+    List<Project> projects = [];
+    List<WorkTask> tasks = [];
+
+    protected override void OnInitialized() => Load();
+    void Load()
+    {
+        blocks = Store.List<TimeBlock>();
+        events = Store.List<CalendarEvent>();
+        projects = Store.List<Project>();
+        tasks = Store.List<WorkTask>();
+    }
+    DateTime WeekStart => selected.Date.AddDays(-(((int)selected.DayOfWeek + 6) % 7));
+    IEnumerable<DateTime> WeekDays() => Enumerable.Range(0, weekends ? 7 : 5).Select(i => WeekStart.AddDays(i));
+    IEnumerable<DateTime> MonthDays()
+    {
+        var first = new DateTime(selected.Year, selected.Month, 1);
+        var start = first.AddDays(-(((int)first.DayOfWeek + 6) % 7));
+        return Enumerable.Range(0, 42).Select(i => start.AddDays(i));
+    }
+    void Shift(int direction) => selected = view == "Month" ? selected.AddMonths(direction) : selected.AddDays(direction * 7);
+    void SelectWeek(DateTime day)
+    {
+        selected = day; view = "Week";
+        if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) weekends = true;
+    }
+    static string PeriodFor(int hour) => hour < 12 ? "Morning" : hour < 17 ? "Noon" : "Evening";
+    static string ColorClass(string color) => colors.Contains(color) ? "pastel-" + color.ToLowerInvariant() : "pastel-lavender";
+    string ProjectName(int id) => projects.FirstOrDefault(p => p.Id == id)?.Name ?? "Project";
+    IEnumerable<Entry> Items(DateTime day) =>
+        blocks.Select(b => new Entry(b.Id, b.Title, b.Description, b.Color, false,
+            b.StartUtc.ToLocalTime(), b.EndUtc.ToLocalTime(), b.ProjectId))
+        .Concat(events.Select(e => new Entry(e.Id, e.Title, "", "Sky", true,
+            e.StartUtc.ToLocalTime(), e.EndUtc.ToLocalTime(), e.ProjectId)))
+        .Where(e => e.Start.Date == day.Date).OrderBy(e => e.Start);
+    void OpenNew(DateTime day, int hour, bool calendarEvent)
+    {
+        editId = 0; isEvent = calendarEvent; title = description = previousTaskTitle = "";
+        selectedColor = "Lavender"; projectId = taskId = null;
+        startDate = endDate = DateOnly.FromDateTime(day);
+        startTime = new TimeOnly(hour, 0); endTime = new TimeOnly(hour + 1, 0);
+        hasReminder = false; remindAt = day.AddHours(hour);
+        ShowEditor();
+    }
+    void OpenItem(Entry item)
+    {
+        editId = item.Id; isEvent = item.IsEvent; title = item.Title; description = item.Description;
+        selectedColor = colors.Contains(item.Color) ? item.Color : "Lavender";
+        projectId = item.ProjectId;
+        taskId = isEvent ? null : blocks.Single(b => b.Id == item.Id).TaskId;
+        previousTaskTitle = taskId.HasValue ? tasks.FirstOrDefault(t => t.Id == taskId)?.Title ?? "" : "";
+        startDate = DateOnly.FromDateTime(item.Start); endDate = DateOnly.FromDateTime(item.End);
+        startTime = TimeOnly.FromDateTime(item.Start); endTime = TimeOnly.FromDateTime(item.End);
+        var reminder = isEvent ? Store.List<Reminder>().FirstOrDefault(r => r.EventId == item.Id) : null;
+        hasReminder = reminder != null; remindAt = reminder?.DueUtc.ToLocalTime() ?? item.Start;
+        ShowEditor();
+    }
+    void ShowEditor() { Error = Notice = null; confirmDelete = false; editorOpen = true; focusTitle = true; }
+    void CloseEditor() { editorOpen = false; Error = null; confirmDelete = false; }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusTitle) { focusTitle = false; await titleInput.FocusAsync(); }
+    }
+    void OnKeyDown(KeyboardEventArgs e) { if (e.Key == "Escape") CloseEditor(); }
+    void ProjectChanged()
+    {
+        if (taskId.HasValue && tasks.FirstOrDefault(t => t.Id == taskId)?.ProjectId != projectId) taskId = null;
+    }
+    void TaskChanged()
+    {
+        var task = tasks.FirstOrDefault(t => t.Id == taskId);
+        if (task == null) return;
+        projectId = task.ProjectId;
+        if (string.IsNullOrWhiteSpace(title) || title == previousTaskTitle) title = task.Title;
+        previousTaskTitle = task.Title;
+    }
+    (DateTime Start, DateTime End) Times()
+    {
+        var start = ToUtc(startDate.ToDateTime(startTime));
+        var end = ToUtc(endDate.ToDateTime(endTime));
+        if (end <= start) throw new ArgumentException("The end must follow the start. Change the end date for overnight work.");
+        return (start, end);
+    }
+    bool Overlaps()
+    {
+        try
+        {
+            var (start, end) = Times();
+            return blocks.Any(b => b.Id != editId && b.StartUtc < end && b.EndUtc > start)
+                || events.Any(e => e.StartUtc < end && e.EndUtc > start);
+        }
+        catch (ArgumentException) { return false; }
+    }
+    void SaveEditor() => Run(() =>
+    {
+        var (start, end) = Times();
+        if (isEvent)
+        {
+            Store.SaveEvent(new CalendarEvent { Id = editId, Title = title, StartUtc = start, EndUtc = end, ProjectId = projectId },
+                hasReminder ? ToUtc(remindAt) : null);
+        }
+        else
+        {
+            Store.Save(new TimeBlock { Id = editId, Title = title, Description = description, Color = selectedColor,
+                StartUtc = start, EndUtc = end, ProjectId = projectId, TaskId = taskId });
+        }
+        CloseEditor(); Load(); Notice = "Schedule saved.";
+    });
+    void DeleteItem() => Run(() =>
+    {
+        if (isEvent) Store.Delete<CalendarEvent>(editId); else Store.Delete<TimeBlock>(editId);
+        CloseEditor(); Load(); Notice = "Schedule item deleted.";
+    });
+}

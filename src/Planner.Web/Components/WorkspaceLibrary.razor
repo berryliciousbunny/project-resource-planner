@@ -1,0 +1,55 @@
+@inherits PlannerPage
+<PageTitle>@Kind · Resource Planner</PageTitle>
+<h1>@Kind</h1>
+<p class="subtle">Browse @Kind.ToLowerInvariant() across projects. Open a project to add or edit its items.</p>
+<Feedback Error="@Error" Notice="@Notice" />
+<label>Search<input placeholder="Filter this list" @bind="query" @bind:event="oninput" /></label>
+@if (Kind == "Tasks")
+{
+    @foreach (var group in new[] { "Incoming", "Accomplished" })
+    {
+        <h2>@group tasks</h2>
+        var list = Store.List<WorkTask>().Where(t => Match(t.Title + " " + ProjectName(t.ProjectId)) &&
+            (group == "Accomplished" ? t.Status == "Done" : t.Status != "Done")).OrderBy(t => t.DueDate is null).ThenBy(t => t.DueDate).ToList();
+        if (list.Count == 0) { <p class="empty">No matching tasks.</p> }
+        foreach (var t in list)
+        {
+            <article class="card task-row"><div><strong>@t.Title</strong>
+                <small><a href="@ProjectLink(t.ProjectId, "tasks")">@ProjectName(t.ProjectId)</a> · @t.Status</small>
+                <small>@(t.Status == "Done" ? "Completed · " + (t.CompletedDate?.ToString("d") ?? "Date not recorded") : "Deadline · " + (t.DueDate?.ToString("d") ?? "No deadline"))</small></div>
+                <button class="secondary" @onclick="() => Toggle(t)">@(t.Status == "Done" ? "Reopen" : "Complete")</button></article>
+        }
+    }
+}
+else if (Kind == "Resources")
+{
+    var list = Store.List<Resource>().Where(r => Match(r.Label + " " + ProjectName(r.ProjectId))).OrderByDescending(r => r.Pinned).ToList();
+    if (list.Count == 0) { <p class="empty">No matching resources.</p> }
+    foreach (var r in list)
+    {
+        <article class="card task-row"><div><strong>@r.Label</strong><small>@r.Kind · <a href="@ProjectLink(r.ProjectId, "resources")">@ProjectName(r.ProjectId)</a></small></div>
+            <button class="secondary" @onclick="() => Run(() => Opener.Open(r.Location, r.Kind))">Open</button></article>
+    }
+}
+else
+{
+    var list = Store.List<Recap>().Where(r => Match(r.NextActions + " " + r.Accomplishments + " " + ProjectName(r.ProjectId))).OrderByDescending(r => r.CreatedAt).ToList();
+    if (list.Count == 0) { <p class="empty">No matching recaps.</p> }
+    foreach (var r in list)
+    {
+        <article class="card"><a href="@ProjectLink(r.ProjectId, "recaps")">@ProjectName(r.ProjectId)</a>
+            <small>@Local(r.CreatedAt)</small><p><strong>Accomplishments</strong></p><p class="multiline">@r.Accomplishments</p>
+            <p><strong>Blockers</strong> @r.Blockers</p><p><strong>Decisions</strong> @r.Decisions</p>
+            <p><strong>Next actions</strong></p><p class="multiline">@r.NextActions</p></article>
+    }
+}
+@inject ResourceOpener Opener
+@code {
+    [Parameter] public string Kind { get; set; } = "";
+    string query = "";
+    bool Match(string value) => value.Contains(query, StringComparison.OrdinalIgnoreCase);
+    string ProjectName(int id) => Store.List<Project>().FirstOrDefault(p => p.Id == id)?.Name ?? "Project";
+    static string ProjectLink(int id, string section) => $"/projects/{id}/{section}";
+    void Toggle(WorkTask t) => Run(() => { t.Status = t.Status == "Done" ? "To do" : "Done"; Store.Save(t, "Task updated: " + t.Title); });
+}
+

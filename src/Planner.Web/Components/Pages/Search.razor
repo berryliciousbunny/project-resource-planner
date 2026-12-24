@@ -1,0 +1,25 @@
+@page "/search"
+@inject NavigationManager Nav
+<PageTitle>Search · Resource Planner</PageTitle>
+<h1>Search results</h1>
+<p class="subtle">Results for “@Query”</p>
+@if (string.IsNullOrWhiteSpace(Query))
+{
+    <p class="empty">Enter a search term in the header.</p>
+}
+else
+{
+    <h2>Projects</h2>
+    @foreach (var p in Store.List<Project>().Where(p => Match(p.Name + " " + p.Tags + " " + p.Description)))
+    { <div class="card"><a href="@($"/projects/{p.Id}")">@p.Name</a> · @p.Status</div> }
+    <h2>Tasks</h2>
+    @foreach (var t in Store.List<WorkTask>().Where(t => Match(t.Title)))
+    { <div class="card"><a href="@($"/projects/{t.ProjectId}")">@t.Title</a> · @t.Status</div> }
+    <h2>Resources</h2>
+    @foreach (var r in Store.List<Resource>().Where(r => Match(r.Label)))
+    { <div class="card"><a href="@($"/projects/{r.ProjectId}")">@r.Label</a> · @r.Kind</div> }
+}
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
+    bool Match(string text) => text.Contains(Query ?? "", StringComparison.OrdinalIgnoreCase);
+}
