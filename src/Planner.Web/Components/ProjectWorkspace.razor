@@ -12,8 +12,8 @@ else
     <h1>@project.Name</h1>
     <p>@project.Description</p>
     <span class="badge">@project.Status</span> <span class="badge">@project.Priority</span>
-    <p>@tasks.Count(t => t.Status == "Done") of @tasks.Count tasks completed</p>
-    <div class="progress"><span style="width:@(tasks.Count == 0 ? 0 : tasks.Count(t => t.Status == "Done") * 100 / tasks.Count)%"></span></div>
+    <p>@(progressTasks.Count == 0 ? "No tasks" : $"{progressTasks.Count(t => t.Status == "Done")} of {progressTasks.Count} tasks completed")</p>
+    <div class="progress"><span style="width:@(progressTasks.Count == 0 ? 0 : progressTasks.Count(t => t.Status == "Done") * 100 / progressTasks.Count)%"></span></div>
     <nav class="project-tabs" aria-label="Project sections">
         @foreach (var tab in new[] { "Tasks", "Resources", "Recaps" })
         {
@@ -101,6 +101,8 @@ else
     string Current => Section?.ToLowerInvariant() switch { "resources" => "Resources", "recaps" => "Recaps", _ => "Tasks" };
     Project? project;
     List<WorkTask> tasks = [];
+    // Milestones are tracked separately, matching the dashboard.
+    List<WorkTask> progressTasks => tasks.Where(t => !t.IsMilestone).ToList();
     List<Resource> resources = [];
     List<Recap> recaps = [];
     WorkTask task = new();

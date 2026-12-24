@@ -4,7 +4,7 @@ A Windows desktop workspace for projects, resources, daily scheduling and inspir
 
 ## Run the Windows app
 
-Open `dist/ProjectResourcePlanner-win-x64/ProjectResourcePlanner.exe`. Keep the entire published folder together. The build includes .NET and requires the Microsoft Edge WebView2 Runtime. It opens in its own window without a browser, terminal or local web server.
+Open `dist/ProjectResourcePlanner-recaps-win-x64/ProjectResourcePlanner.exe`, the newest build as of 23 December 2026. Keep the entire published folder together. The build includes .NET and requires the Microsoft Edge WebView2 Runtime. It opens in its own window without a browser, terminal or local web server.
 
 The desktop app uses the same database location as the earlier browser version, `%LOCALAPPDATA%\ProjectResourcePlanner`. Close the earlier version before opening the desktop app.
 
@@ -16,7 +16,7 @@ Install the .NET 10 SDK and run this from PowerShell in the project folder.
 .\publish-desktop.ps1
 ```
 
-The script publishes a self-contained Windows x64 build to `dist/ProjectResourcePlanner-win-x64`. For development, run `dotnet run --project src/Planner.Desktop`.
+The script publishes a self-contained Windows x64 build to `dist/ProjectResourcePlanner-win-x64`, replacing the older build there. After running it, open the app from that folder instead. For development, run `dotnet run --project src/Planner.Desktop`.
 
 ## Browser version
 
