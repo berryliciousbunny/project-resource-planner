@@ -79,6 +79,7 @@ internal sealed class DesktopNoteForm : Form
         noteId = note.Id;
         this.store = store;
         Text = "Planner sticky note";
+        Icon = AppIcon.Load();
         Size = new Size(310, 250);
         MinimumSize = new Size(230, 170);
         ShowInTaskbar = false;

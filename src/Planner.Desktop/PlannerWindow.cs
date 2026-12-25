@@ -9,6 +9,7 @@ public class PlannerWindow : Form
     public PlannerWindow(IServiceProvider services)
     {
         Text = "Project Resource Planner";
+        Icon = AppIcon.Load();
         ClientSize = new Size(1280, 850);
         MinimumSize = new Size(800, 550);
         StartPosition = FormStartPosition.CenterScreen;
