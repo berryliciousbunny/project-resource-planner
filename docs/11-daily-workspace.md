@@ -24,7 +24,7 @@ Use the event's time zone when entering or editing times. Handle ambiguous or no
 
 ## Timetable
 
-Show a weekly table with weekday columns and Morning, Noon and Evening rows. Offer an option to show weekends and a month view for calendar navigation. Double-click a cell or select Add to open the editor.
+Show a weekly table with Monday to Sunday columns and Morning, Noon and Evening rows. Offer an option to hide weekends and a month view for calendar navigation. Double-click a cell or select Add to open the editor.
 
 A time block has a title, description, start and end dates and times, a pastel color and optional project and task links. Selecting a project to-do fills the title when it is empty. Select an existing block to edit its details.
 

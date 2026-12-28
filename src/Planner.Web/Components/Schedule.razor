@@ -93,7 +93,7 @@ else
             <form class="form" @onsubmit="SaveEditor" @onsubmit:preventDefault>
                 @if (editId == 0)
                 {
-                    <label>Type<select @bind="isEvent"><option value="false">Time block</option><option value="true">Calendar event</option></select></label>
+                    <label>Type<select @bind="itemType"><option>Time block</option><option>Calendar event</option></select></label>
                 }
                 <label>Title of work<input @ref="titleInput" @bind="title" required maxlength="200" /></label>
                 @if (!isEvent)
@@ -102,9 +102,9 @@ else
                 }
                 <div class="dialog-fields">
                     <label>From date<input type="date" @bind="startDate" required /></label>
-                    <label>From time<input type="time" @bind="startTime" @bind:format="HH:mm" required /></label>
+                    <label>From time<input type="time" @bind="startTime" required /></label>
                     <label>To date<input type="date" @bind="endDate" required /></label>
-                    <label>To time<input type="time" @bind="endTime" @bind:format="HH:mm" required /></label>
+                    <label>To time<input type="time" @bind="endTime" required /></label>
                 </div>
                 <label>Project<select @bind="projectId" @bind:after="ProjectChanged">
                     <option value="">No project</option>
@@ -139,7 +139,7 @@ else
                 {
                     <label class="check"><input type="checkbox" @bind="hasReminder" /> Add reminder</label>
                     @if (hasReminder)
-                    { <label>Remind at<input type="datetime-local" @bind="remindAt" @bind:format="yyyy-MM-ddTHH:mm" required /></label> }
+                    { <label>Remind at<input type="datetime-local" @bind="remindAt" required /></label> }
                 }
                 @if (!isEvent && Overlaps()) { <p class="alert">This time overlaps another block or event. You can still save it.</p> }
                 <div class="row dialog-actions">
@@ -170,8 +170,10 @@ else
     static readonly string[] colors = ["Lavender", "Mint", "Peach", "Sky", "Rose", "Butter"];
     DateTime selected = DateTime.Today;
     string view = "Week";
-    bool weekends = DateTime.Today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    bool weekends = true;
     bool editorOpen, isEvent, confirmDelete, hasReminder, focusTitle;
+    // A select sends text, which Blazor cannot bind to a bool.
+    string itemType { get => isEvent ? "Calendar event" : "Time block"; set => isEvent = value == "Calendar event"; }
     int editId;
     string title = "", description = "", selectedColor = "Lavender";
     TimeOnly startTime = new(9, 0), endTime = new(10, 0);
